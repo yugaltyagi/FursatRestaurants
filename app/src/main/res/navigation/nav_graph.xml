@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/splashFragment">
+
+    <fragment
+        android:id="@+id/splashFragment"
+        android:name="com.example.fursatrestaurants.ui.splash.SplashFragment"
+        android:label="@string/app_name" />
+    <fragment
+        android:id="@+id/loginFragment"
+        android:name="com.example.fursatrestaurants.ui.auth.LoginFragment"
+        android:label="@string/login" />
+    <fragment
+        android:id="@+id/otpFragment"
+        android:name="com.example.fursatrestaurants.ui.auth.OtpFragment"
+        android:label="@string/otp_title" />
+    <fragment
+        android:id="@+id/signupFragment"
+        android:name="com.example.fursatrestaurants.ui.auth.SignupFragment"
+        android:label="@string/create_account" />
+    <fragment
+        android:id="@+id/homeFragment"
+        android:name="com.example.fursatrestaurants.ui.home.HomeFragment"
+        android:label="@string/nav_home" />
+    <fragment
+        android:id="@+id/foodDetailFragment"
+        android:name="com.example.fursatrestaurants.ui.detail.FoodDetailFragment"
+        android:label="@string/customize">
+        <argument
+            android:name="foodId"
+            app:argType="string" />
+    </fragment>
+    <fragment
+        android:id="@+id/cartFragment"
+        android:name="com.example.fursatrestaurants.ui.cart.CartFragment"
+        android:label="@string/nav_cart" />
+    <fragment
+        android:id="@+id/checkoutFragment"
+        android:name="com.example.fursatrestaurants.ui.checkout.CheckoutFragment"
+        android:label="@string/checkout" />
+    <fragment
+        android:id="@+id/confirmationFragment"
+        android:name="com.example.fursatrestaurants.ui.orders.ConfirmationFragment"
+        android:label="@string/order_placed">
+        <argument
+            android:name="orderId"
+            app:argType="string" />
+    </fragment>
+    <fragment
+        android:id="@+id/trackingFragment"
+        android:name="com.example.fursatrestaurants.ui.tracking.TrackingFragment"
+        android:label="@string/track_order">
+        <argument
+            android:name="orderId"
+            app:argType="string" />
+    </fragment>
+    <fragment
+        android:id="@+id/ordersFragment"
+        android:name="com.example.fursatrestaurants.ui.orders.OrdersFragment"
+        android:label="@string/nav_orders" />
+    <fragment
+        android:id="@+id/ratingFragment"
+        android:name="com.example.fursatrestaurants.ui.rating.RatingFragment"
+        android:label="@string/rating_title">
+        <argument
+            android:name="orderId"
+            app:argType="string" />
+    </fragment>
+    <fragment
+        android:id="@+id/profileFragment"
+        android:name="com.example.fursatrestaurants.ui.profile.ProfileFragment"
+        android:label="@string/nav_profile" />
+    <fragment
+        android:id="@+id/staffOrdersFragment"
+        android:name="com.example.fursatrestaurants.ui.staff.StaffOrdersFragment"
+        android:label="@string/kitchen" />
+    <fragment
+        android:id="@+id/staffDetailFragment"
+        android:name="com.example.fursatrestaurants.ui.staff.StaffDetailFragment"
+        android:label="@string/kitchen">
+        <argument
+            android:name="orderId"
+            app:argType="string" />
+    </fragment>
+    <fragment
+        android:id="@+id/adminHomeFragment"
+        android:name="com.example.fursatrestaurants.ui.admin.AdminHomeFragment"
+        android:label="@string/admin" />
+    <fragment
+        android:id="@+id/adminFoodFragment"
+        android:name="com.example.fursatrestaurants.ui.admin.AdminFoodFragment"
+        android:label="@string/manage_food" />
+    <fragment
+        android:id="@+id/adminFoodEditFragment"
+        android:name="com.example.fursatrestaurants.ui.admin.AdminFoodEditFragment"
+        android:label="@string/edit_food">
+        <argument
+            android:name="foodId"
+            android:defaultValue=""
+            app:argType="string" />
+    </fragment>
+    <fragment
+        android:id="@+id/adminCategoriesFragment"
+        android:name="com.example.fursatrestaurants.ui.admin.AdminCategoriesFragment"
+        android:label="@string/manage_categories" />
+    <fragment
+        android:id="@+id/adminOrdersFragment"
+        android:name="com.example.fursatrestaurants.ui.admin.AdminOrdersFragment"
+        android:label="@string/manage_orders" />
+    <fragment
+        android:id="@+id/adminCustomersFragment"
+        android:name="com.example.fursatrestaurants.ui.admin.AdminPeopleFragment"
+        android:label="@string/manage_customers">
+        <argument
+            android:name="role"
+            android:defaultValue="CUSTOMER"
+            app:argType="string" />
+    </fragment>
+    <fragment
+        android:id="@+id/adminStaffFragment"
+        android:name="com.example.fursatrestaurants.ui.admin.AdminPeopleFragment"
+        android:label="@string/manage_staff">
+        <argument
+            android:name="role"
+            android:defaultValue="STAFF"
+            app:argType="string" />
+    </fragment>
+    <fragment
+        android:id="@+id/adminPaymentsFragment"
+        android:name="com.example.fursatrestaurants.ui.admin.AdminPaymentsFragment"
+        android:label="@string/manage_payments" />
+    <fragment
+        android:id="@+id/adminFeedbackFragment"
+        android:name="com.example.fursatrestaurants.ui.admin.AdminFeedbackFragment"
+        android:label="@string/manage_feedback" />
+</navigation>

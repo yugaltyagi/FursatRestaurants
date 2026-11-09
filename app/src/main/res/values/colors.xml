@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="cream">#FBF6F0</color>
+    <color name="cream_dark">#F3EBE3</color>
+    <color name="orange">#E86A17</color>
+    <color name="orange_dark">#C4530A</color>
+    <color name="orange_soft">#FFF1E6</color>
+    <color name="ink">#1C1917</color>
+    <color name="muted">#7A726A</color>
+    <color name="line">#E7DED4</color>
+    <color name="danger">#B42318</color>
+    <color name="success">#1F7A4D</color>
+    <color name="star">#C4841D</color>
+    <color name="teal">#0F766E</color>
+    <color name="info">#1D4E89</color>
+    <color name="step_upcoming">#D9D0C7</color>
+    <color name="scrim">#66000000</color>
+</resources>
