@@ -5,6 +5,14 @@
     <string name="login_subtitle">Customers use mobile OTP. Staff and admins use email and password.</string>
     <string name="customer_phone_otp">Customer? Continue with mobile OTP</string>
     <string name="staff_admin_login">Staff/Admin? Sign in with email and password</string>
+    <string name="staff_notifications_needed">Allow notifications so this device can alert you about new orders.</string>
+    <string name="staff_notifications_setup_failed">Could not register this device for order alerts. Check internet and sign in again.</string>
+    <string name="new_order_alert_channel">Staff new orders</string>
+    <string name="new_order_alert_channel_description">Urgent alerts for new customer orders.</string>
+    <string name="new_order_alert_title">New customer order</string>
+    <string name="new_order_alert_body">Open Fursat Restaurants to view the waiting order.</string>
+    <string name="new_order_alert_order">Order %1$s is waiting in the kitchen.</string>
+    <string name="stop_alert">Stop sound</string>
     <string name="customer_signup_phone">New customer? Create account with mobile OTP</string>
     <string name="email_or_phone">Email or phone</string>
     <string name="password">Password</string>

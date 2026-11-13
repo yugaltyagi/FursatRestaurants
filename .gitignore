@@ -25,6 +25,7 @@ secrets.properties
 .env.*
 
 # Build files
+node_modules/
 .gradle/
 .kotlin/
 build/

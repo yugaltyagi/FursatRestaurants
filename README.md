@@ -22,15 +22,16 @@ The project is structured as an MVP using Kotlin, XML, MVVM, Firebase Authentica
 | Staff Panel | Manually verified | Staff login and Kitchen queue tested; test order appeared and could be progressed |
 | Admin Panel | Manually verified | Admin login and food editing tested; food update synced to Firestore after rules were published |
 | Firebase Wiring | Partially verified | Customer/Auth profiles, menu writes, order flow, and published Firestore rules exercised; image upload and broader rule coverage still need verification |
+| Staff New-Order Alert | Deployed; device test pending | Staff FCM token registration, high-priority order-created push function, and looping alarm notification are implemented; `notifyStaffOfNewOrder` is deployed to Firebase |
 | Local Sample Mode | Implemented | Sample Indian menu, demo orders and sample profiles |
-| Build Artifacts | Built | Release APK assembled successfully but is unsigned; signed debug APK built and shared for device testing |
+| Build Artifacts | Built | Updated signed debug APK built with the Staff alert; an earlier release build is unsigned and predates the alert changes |
 | Automated Tests | Partial | Pricing unit-test coverage is documented; broader UI and Firebase integration coverage remains |
 
 ### Manual Verification Completed
 
 The customer flow was exercised with Firebase Phone Authentication: OTP sign-in, profile save, Home access, and another customer sign-in. Staff and Admin email/password accounts were created with matching `users/{UID}` profiles and the expected roles, and both role-specific screens opened successfully.
 
-The Admin edited a food item and confirmed the update appeared in Firestore after publishing rules that allow Admin writes to `foods`. A customer test order appeared in the Staff Kitchen queue; Staff advanced its status and the customer tracking view reflected the change. A release build completed. The installable debug APK was shared for testing on another phone.
+The Admin edited a food item and confirmed the update appeared in Firestore after publishing rules that allow Admin writes to `foods`. A customer test order appeared in the Staff Kitchen queue; Staff advanced its status and the customer tracking view reflected the change. The new-order Cloud Function is deployed and visible in Firebase. The updated debug APK compiled successfully; the sound alert still needs an end-to-end test on the Staff phone. The earlier unsigned release APK predates these alert changes.
 
 These are manual happy-path checks, not a full QA or security audit. Real SMS delivery can depend on Firebase configuration, phone number, device, and carrier. The unsigned release APK is not ready for direct installation or Play Store upload.
 
@@ -41,6 +42,7 @@ These are manual happy-path checks, not a full QA or security audit. Real SMS de
 | Broader unit, UI, and Firebase integration testing | Not completed; only manual MVP flows were checked in this session |
 | Firebase Storage food-image upload | Not verified end to end |
 | Local/deployed Firestore rules consistency | Review and synchronize before deploying rules from the repository |
+| Background Staff order alert | Install the updated APK on a Staff phone, allow notifications, and verify with a test order while the app is backgrounded |
 | Signed release APK | Optional for now; only needed if a formal release build is wanted. Current testing uses the signed debug APK |
 | Play Store publishing | Deferred; not planned for now |
 | Online payments, push notifications, live delivery map, offers/coupons/loyalty, multi-restaurant support and analytics | Not implemented |
@@ -325,6 +327,20 @@ Delivered
 
 The staff queue is shared across the kitchen so staff members see the relevant restaurant orders. Each order detail view contains customer information, delivery address, selected items, quantities, totals, and current status.
 
+### New-Order Sound Alert
+
+The Android client registers a Staff device's FCM token in `users/{UID}.staffFcmTokens` after notification permission is granted. The `firebase/functions` Cloud Function watches for new `orders/{orderId}` documents and sends a high-priority data message to users whose role is `STAFF`. The Android app starts a foreground media-playback service that loops the device's default alarm tone and displays an ongoing notification with a **Stop sound** action. Opening the Staff order details also stops the sound.
+
+The `notifyStaffOfNewOrder` Cloud Function is deployed to the `fursat-restaurants` project in `asia-south2` using Node.js 22. Each Staff device must install the updated app, sign in, allow notifications, and keep its alarm volume audible. Android force-stop, device-specific battery controls, Do Not Disturb, or a muted alarm volume can prevent or silence alerts. Cloud Functions requires the Blaze plan; a one-day Artifact Registry cleanup policy is configured to remove old function images.
+
+From the project root, install the Firebase CLI if needed, sign in, and deploy only this function:
+
+```powershell
+firebase deploy --only functions:notifyStaffOfNewOrder --project fursat-restaurants
+```
+
+Cloud Functions deployment requires the Firebase project to be on the Blaze plan, which links a Cloud Billing account. Review Firebase pricing and set a budget alert before enabling billing.
+
 ## Admin Workflow
 
 1. Admin enters email and password.
@@ -528,12 +544,12 @@ When `google-services.json` is present, the Gradle configuration applies the Goo
 
 ## Development Roadmap
 
-The core customer, Staff, Admin, cloud menu update, and order-status happy paths have been manually exercised. Remaining work is focused on broader automated/device coverage, verifying image uploads, keeping deployed Firestore rules aligned with the repository, and creating a signed release only if needed. Play Store publishing is currently deferred.
+The core customer, Staff, Admin, cloud menu update, and order-status happy paths have been manually exercised. The Staff new-order alert function is deployed; the updated APK still needs a device test with notification permission enabled. Remaining work is focused on broader automated/device coverage, verifying image uploads, keeping deployed Firestore rules aligned with the repository, and creating a signed release only if needed. Play Store publishing is currently deferred.
 
 ### Remaining Milestones
 
-1. Expand unit and UI coverage for authentication, checkout, order status, and role access.
-2. Verify Firebase Storage image upload and confirm the resulting image appears on another device.
+1. Install the updated APK on a Staff device, allow notifications, and test `notifyStaffOfNewOrder` with the app in foreground, background, and screen-off states.
+2. Expand unit and UI coverage for authentication, checkout, order status, and role access; verify Firebase Storage image upload on another device.
 3. Keep the repository's Firestore rules synchronized with the rules currently published in Firebase Console; validate access for each role before any future rules deployment.
 4. Continue testing the signed debug APK on target phones. Create a signed release only if broader distribution is needed; Play Store publishing is deferred.
 

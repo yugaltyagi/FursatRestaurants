@@ -1,8 +1,14 @@
 package com.example.fursatrestaurants
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -17,13 +23,27 @@ import androidx.navigation.fragment.NavHostFragment
 import com.example.fursatrestaurants.data.model.Session
 import com.example.fursatrestaurants.data.model.UserRole
 import com.example.fursatrestaurants.databinding.ActivityMainBinding
+import com.example.fursatrestaurants.notifications.StaffPushRegistration
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var navController: NavController
     private var syncingNav = false
+    private var registeredPushUid: String? = null
+    private var registeringPushUid: String? = null
+    private var permissionRequestedUid: String? = null
     private val container get() = (application as FursatApp).container
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val user = container.auth.current()
+        if (granted && user?.role == UserRole.STAFF) {
+            registerStaffPush(user.id)
+        } else if (user?.role == UserRole.STAFF) {
+            Toast.makeText(this, R.string.staff_notifications_needed, Toast.LENGTH_LONG).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,7 +98,47 @@ class MainActivity : AppCompatActivity() {
                         badge.backgroundColor = getColor(R.color.orange)
                     }
                 }
-                launch { container.auth.session.collect { enforceAccess() } }
+                launch {
+                    container.auth.session.collect { session ->
+                        enforceAccess()
+                        val user = (session as? Session.Ready)?.user
+                        if (user?.role == UserRole.STAFF) {
+                            prepareStaffNotifications(user.id)
+                        } else {
+                            registeredPushUid = null
+                            registeringPushUid = null
+                            permissionRequestedUid = null
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun prepareStaffNotifications(uid: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            if (permissionRequestedUid != uid) {
+                permissionRequestedUid = uid
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            return
+        }
+        registerStaffPush(uid)
+    }
+
+    private fun registerStaffPush(uid: String) {
+        if (registeredPushUid == uid || registeringPushUid == uid) return
+        registeringPushUid = uid
+        lifecycleScope.launch {
+            try {
+                StaffPushRegistration.register(uid)
+                registeredPushUid = uid
+            } catch (_: Exception) {
+                Toast.makeText(this@MainActivity, R.string.staff_notifications_setup_failed, Toast.LENGTH_LONG).show()
+            } finally {
+                if (registeringPushUid == uid) registeringPushUid = null
             }
         }
     }

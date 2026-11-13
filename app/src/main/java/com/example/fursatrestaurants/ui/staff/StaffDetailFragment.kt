@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.R
+import com.example.fursatrestaurants.notifications.IncomingOrderAlertService
 import com.example.fursatrestaurants.databinding.FragmentStaffDetailBinding
 import com.example.fursatrestaurants.ui.common.Args
 import com.example.fursatrestaurants.ui.common.back
@@ -29,6 +30,7 @@ class StaffDetailFragment : Fragment(R.layout.fragment_staff_detail) {
     private val actionViewModel: StaffActionViewModel by viewModels()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        IncomingOrderAlertService.stop(requireContext())
         val binding = FragmentStaffDetailBinding.bind(view)
         binding.toolbar.back(getString(R.string.kitchen))
         leaveIfMissing(orderViewModel)
