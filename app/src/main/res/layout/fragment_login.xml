@@ -31,7 +31,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/otp_subtitle" />
+            android:text="@string/login_subtitle" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/staffModeButton"
@@ -47,7 +47,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
-            android:visibility="gone"
             android:hint="@string/email">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -63,7 +62,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:visibility="gone"
             android:hint="@string/password"
             app:endIconMode="password_toggle">
 
@@ -81,7 +79,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:visibility="gone"
             android:text="@string/login" />
 
         <com.google.android.material.button.MaterialButton
@@ -90,7 +87,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:visibility="gone"
             android:text="@string/customer_phone_otp" />
 
         <com.google.android.material.button.MaterialButton

@@ -3,37 +3,76 @@ package com.example.fursatrestaurants.ui.auth
 import android.app.Application
 import android.os.Bundle
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
 import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.R
 import com.example.fursatrestaurants.data.model.UserRole
+import com.example.fursatrestaurants.databinding.FragmentLoginBinding
+import com.example.fursatrestaurants.ui.common.collectStarted
+import com.example.fursatrestaurants.ui.common.openRole
+import com.example.fursatrestaurants.ui.common.snack
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/**
- * Current MVP entry is phone OTP. This fragment immediately opens the OTP screen so
- * email/password fields are never shown. [LoginViewModel.login] is kept for a future
- * release that re-enables Email/Password authentication.
- */
 class LoginFragment : Fragment(R.layout.fragment_login) {
-    @Suppress("unused")
     private val viewModel: LoginViewModel by viewModels()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        if (findNavController().currentDestination?.id != R.id.loginFragment) return
-        val options = NavOptions.Builder()
-            .setPopUpTo(R.id.loginFragment, true)
-            .setLaunchSingleTop(true)
-            .build()
-        findNavController().navigate(R.id.otpFragment, null, options)
+        val binding = FragmentLoginBinding.bind(view)
+        binding.loginButton.setOnClickListener {
+            viewModel.login(
+                binding.identifierInput.text?.toString().orEmpty(),
+                binding.passwordInput.text?.toString().orEmpty(),
+            )
+        }
+        binding.passwordInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) binding.loginButton.performClick()
+            actionId == EditorInfo.IME_ACTION_DONE
+        }
+        binding.otpButton.setOnClickListener {
+            if (!findNavController().popBackStack(R.id.otpFragment, false)) {
+                findNavController().navigate(R.id.otpFragment)
+            }
+        }
+
+        binding.demoCard.isVisible = !viewModel.firebaseMode
+        binding.demoCustomer.setOnClickListener {
+            findNavController().navigateUp()
+        }
+        binding.demoKitchen.setOnClickListener {
+            binding.identifierInput.setText("staff@fursat.com")
+            binding.passwordInput.setText("staff123")
+        }
+        binding.demoAdmin.setOnClickListener {
+            binding.identifierInput.setText("admin@fursat.com")
+            binding.passwordInput.setText("admin123")
+        }
+
+        collectStarted {
+            launch {
+                viewModel.loading.collect { loading ->
+                    binding.loginButton.isEnabled = !loading
+                    binding.otpButton.isEnabled = !loading
+                }
+            }
+            launch {
+                viewModel.events.collect { event ->
+                    when (event) {
+                        is AuthEvent.SignedIn -> openRole(event.role)
+                        is AuthEvent.Message -> snack(event.text)
+                    }
+                }
+            }
+        }
     }
 }
 

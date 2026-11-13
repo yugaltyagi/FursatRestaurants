@@ -10,6 +10,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.navigation.fragment.findNavController
 import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.R
 import com.example.fursatrestaurants.data.repo.OtpEvent
@@ -35,6 +36,9 @@ class OtpFragment : Fragment(R.layout.fragment_otp) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentOtpBinding.bind(view)
         binding.toolbar.back("")
+        binding.staffLoginButton.setOnClickListener {
+            findNavController().navigate(R.id.loginFragment)
+        }
         binding.demoHint.isVisible = true
         binding.demoHint.text = getString(
             if (viewModel.demoMode) R.string.otp_demo_hint else R.string.otp_firebase_hint,
