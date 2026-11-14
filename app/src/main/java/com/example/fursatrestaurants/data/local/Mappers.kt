@@ -131,6 +131,8 @@ fun Order.toJson(): JSONObject = JSONObject()
     .put("paymentMethod", paymentMethod)
     .put("rating", rating ?: JSONObject.NULL)
     .put("feedback", feedback ?: JSONObject.NULL)
+    .put("deliveryLatitude", deliveryLatitude ?: JSONObject.NULL)
+    .put("deliveryLongitude", deliveryLongitude ?: JSONObject.NULL)
 
 fun JSONObject.toOrder(): Order = Order(
     id = getString("id"),
@@ -149,6 +151,8 @@ fun JSONObject.toOrder(): Order = Order(
     paymentMethod = optString("paymentMethod", Order.PAY_ON_DELIVERY),
     rating = if (isNull("rating")) null else optInt("rating").takeIf { it in 1..5 },
     feedback = if (isNull("feedback")) null else optString("feedback").ifBlank { null },
+    deliveryLatitude = if (has("deliveryLatitude") && !isNull("deliveryLatitude")) optDouble("deliveryLatitude") else null,
+    deliveryLongitude = if (has("deliveryLongitude") && !isNull("deliveryLongitude")) optDouble("deliveryLongitude") else null,
 )
 
 fun Order.toMap(): Map<String, Any> {
@@ -169,6 +173,8 @@ fun Order.toMap(): Map<String, Any> {
     )
     rating?.let { map["rating"] = it }
     feedback?.let { map["feedback"] = it }
+    deliveryLatitude?.let { map["deliveryLatitude"] = it }
+    deliveryLongitude?.let { map["deliveryLongitude"] = it }
     return map
 }
 
@@ -265,6 +271,8 @@ fun DocumentSnapshot.toOrderOrNull(): Order? {
         paymentMethod = getString("paymentMethod") ?: Order.PAY_ON_DELIVERY,
         rating = rating,
         feedback = getString("feedback")?.ifBlank { null },
+        deliveryLatitude = (get("deliveryLatitude") as? Number)?.toDouble(),
+        deliveryLongitude = (get("deliveryLongitude") as? Number)?.toDouble(),
     )
 }
 

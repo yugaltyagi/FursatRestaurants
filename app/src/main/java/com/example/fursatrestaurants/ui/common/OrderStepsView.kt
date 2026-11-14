@@ -21,7 +21,21 @@ class OrderStepsView @JvmOverloads constructor(
 
     fun setStatus(status: OrderStatus) {
         removeAllViews()
-        val steps = OrderStatus.entries
+        if (status == OrderStatus.REJECTED) {
+            addView(TextView(context).apply {
+                text = context.getString(R.string.order_rejected_customer)
+                setTextColor(context.getColor(R.color.danger))
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(context.getColor(R.color.orange_soft))
+                }
+            })
+            return
+        }
+        val steps = OrderStatus.entries.filter { it != OrderStatus.REJECTED }
         steps.forEachIndexed { index, step ->
             addView(stepRow(index, step, status.ordinal, index == steps.lastIndex))
         }

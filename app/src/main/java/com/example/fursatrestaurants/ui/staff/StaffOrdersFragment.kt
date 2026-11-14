@@ -58,8 +58,9 @@ class StaffOrdersFragment : Fragment(R.layout.fragment_staff_orders) {
 class StaffOrdersViewModel(app: Application) : AndroidViewModel(app) {
     private val orders = (app as FursatApp).container.orders.orders
     val rows = orders.map { list ->
-        val queue = list.filter { it.status != OrderStatus.DELIVERED }
+        val queue = list.filterNot { it.status.isTerminal }
         val done = list.filter { it.status == OrderStatus.DELIVERED }
+        val rejected = list.filter { it.status == OrderStatus.REJECTED }
         buildList {
             if (queue.isNotEmpty()) {
                 add(OrderListItem.Header("Kitchen queue"))
@@ -68,6 +69,10 @@ class StaffOrdersViewModel(app: Application) : AndroidViewModel(app) {
             if (done.isNotEmpty()) {
                 add(OrderListItem.Header("Completed"))
                 done.forEach { add(OrderListItem.Row(it)) }
+            }
+            if (rejected.isNotEmpty()) {
+                add(OrderListItem.Header("Rejected"))
+                rejected.forEach { add(OrderListItem.Row(it)) }
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

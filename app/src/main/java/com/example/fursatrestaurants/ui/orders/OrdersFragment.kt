@@ -55,8 +55,8 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
     val rows = combine(container.orders.orders, container.auth.session) { orders, session ->
         val userId = (session as? Session.Ready)?.user?.id ?: return@combine emptyList()
         val mine = orders.filter { it.userId == userId }
-        val current = mine.filter { it.status != OrderStatus.DELIVERED }
-        val previous = mine.filter { it.status == OrderStatus.DELIVERED }
+        val current = mine.filterNot { it.status.isTerminal }
+        val previous = mine.filter { it.status.isTerminal }
         buildList {
             if (current.isNotEmpty()) {
                 add(OrderListItem.Header("Current"))

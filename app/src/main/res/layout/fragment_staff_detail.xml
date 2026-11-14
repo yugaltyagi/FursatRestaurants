@@ -49,6 +49,24 @@
                 android:layout_marginTop="4dp"
                 android:textColor="@color/ink" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/navigateButton"
+                style="@style/Widget.Fursat.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/navigate_to_customer"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/locationMissing"
+                style="@style/TextAppearance.Fursat.Muted"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/delivery_location_missing"
+                android:visibility="gone" />
+
             <com.example.fursatrestaurants.ui.common.OrderStepsView
                 android:id="@+id/steps"
                 android:layout_width="match_parent"
@@ -72,6 +90,20 @@
                 android:textSize="20sp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/rejectButton"
+        style="@style/Widget.Fursat.Button.Outlined"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="8dp"
+        android:text="@string/reject_order"
+        android:textColor="@color/danger"
+        app:strokeColor="@color/danger"
+        android:visibility="gone" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/advanceButton"

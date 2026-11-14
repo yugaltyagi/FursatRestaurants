@@ -1,19 +1,24 @@
 package com.example.fursatrestaurants.ui.staff
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.R
+import com.example.fursatrestaurants.data.model.OrderStatus
 import com.example.fursatrestaurants.notifications.IncomingOrderAlertService
 import com.example.fursatrestaurants.databinding.FragmentStaffDetailBinding
 import com.example.fursatrestaurants.ui.common.Args
 import com.example.fursatrestaurants.ui.common.back
 import com.example.fursatrestaurants.ui.common.collectStarted
+import com.example.fursatrestaurants.ui.common.confirm
 import com.example.fursatrestaurants.ui.common.snack
 import com.example.fursatrestaurants.ui.orders.OrderDetailViewModel
 import com.example.fursatrestaurants.ui.orders.leaveIfMissing
@@ -30,15 +35,46 @@ class StaffDetailFragment : Fragment(R.layout.fragment_staff_detail) {
     private val actionViewModel: StaffActionViewModel by viewModels()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        IncomingOrderAlertService.stop(requireContext())
         val binding = FragmentStaffDetailBinding.bind(view)
         binding.toolbar.back(getString(R.string.kitchen))
         leaveIfMissing(orderViewModel)
         binding.advanceButton.setOnClickListener {
             val order = orderViewModel.order.value ?: return@setOnClickListener
+            if (order.status == OrderStatus.RECEIVED) {
+                binding.advanceButton.isEnabled = false
+                actionViewModel.respond(order.id, accepted = true)
+                return@setOnClickListener
+            }
             val next = order.status.next() ?: return@setOnClickListener
             binding.advanceButton.isEnabled = false
             actionViewModel.advance(order.id, next)
+        }
+        binding.rejectButton.setOnClickListener {
+            val order = orderViewModel.order.value ?: return@setOnClickListener
+            confirm(
+                getString(R.string.reject_order_title),
+                getString(R.string.reject_order_confirmation),
+                getString(R.string.reject_order),
+            ) {
+                binding.rejectButton.isEnabled = false
+                actionViewModel.respond(order.id, accepted = false)
+            }
+        }
+        binding.navigateButton.setOnClickListener {
+            val order = orderViewModel.order.value ?: return@setOnClickListener
+            val latitude = order.deliveryLatitude
+            val longitude = order.deliveryLongitude
+            if (latitude == null || longitude == null) {
+                snack(getString(R.string.delivery_location_missing))
+                return@setOnClickListener
+            }
+            val intents = listOf(
+                Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$latitude,$longitude"))
+                    .setPackage("com.google.android.apps.maps"),
+                Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$latitude,$longitude")),
+            )
+            val opened = intents.any { intent -> runCatching { startActivity(intent) }.isSuccess }
+            if (!opened) snack(getString(R.string.maps_app_unavailable))
         }
         collectStarted {
             launch {
@@ -48,12 +84,19 @@ class StaffDetailFragment : Fragment(R.layout.fragment_staff_detail) {
                     binding.customerName.text = order.customerName
                     binding.customerPhone.text = order.phone
                     binding.customerAddress.text = order.address
+                    val hasCoordinates = order.deliveryLatitude != null && order.deliveryLongitude != null
+                    binding.navigateButton.isVisible = hasCoordinates
+                    binding.locationMissing.isVisible = !hasCoordinates
                     binding.steps.setStatus(order.status)
                     binding.items.text = order.linesText()
                     binding.total.text = money(order.total)
+                    binding.rejectButton.isVisible = order.status == OrderStatus.RECEIVED
+                    binding.rejectButton.isEnabled = order.status == OrderStatus.RECEIVED
                     val next = order.status.next()
                     binding.advanceButton.isEnabled = next != null
-                    binding.advanceButton.text = if (next == null) {
+                    binding.advanceButton.text = if (order.status == OrderStatus.RECEIVED) {
+                        getString(R.string.accept_order)
+                    } else if (next == null) {
                         getString(R.string.order_delivered_done)
                     } else {
                         getString(R.string.mark_as, next.label)
@@ -63,6 +106,7 @@ class StaffDetailFragment : Fragment(R.layout.fragment_staff_detail) {
             launch {
                 actionViewModel.messages.collect { message ->
                     binding.advanceButton.isEnabled = orderViewModel.order.value?.status?.next() != null
+                    binding.rejectButton.isEnabled = orderViewModel.order.value?.status == OrderStatus.RECEIVED
                     snack(message)
                 }
             }
@@ -80,6 +124,16 @@ class StaffActionViewModel(app: Application) : AndroidViewModel(app) {
             val result = orders.updateStatus(orderId, status)
             result.onSuccess { _messages.emit("Status updated") }
                 .onFailure { _messages.emit(it.message ?: "Could not update the status") }
+        }
+    }
+
+    fun respond(orderId: String, accepted: Boolean) {
+        viewModelScope.launch {
+            val result = orders.respondToIncomingOrder(orderId, accepted)
+            result.onSuccess {
+                IncomingOrderAlertService.clearOrder(getApplication(), orderId)
+                _messages.emit(if (accepted) "Order accepted" else "Order rejected")
+            }.onFailure { _messages.emit(it.message ?: "Could not respond to the order") }
         }
     }
 }

@@ -80,6 +80,22 @@
                     android:minLines="2" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/locationButton"
+                style="@style/Widget.Fursat.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/use_current_location" />
+
+            <TextView
+                android:id="@+id/locationStatus"
+                style="@style/TextAppearance.Fursat.Muted"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/location_optional_explanation" />
+
             <TextView
                 style="@style/TextAppearance.Fursat.Section"
                 android:layout_width="wrap_content"

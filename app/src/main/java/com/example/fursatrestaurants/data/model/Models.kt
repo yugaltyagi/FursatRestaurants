@@ -21,9 +21,18 @@ enum class OrderStatus(val label: String) {
     READY("Ready"),
     OUT_FOR_DELIVERY("Out for delivery"),
     DELIVERED("Delivered"),
+    REJECTED("Rejected"),
     ;
 
-    fun next(): OrderStatus? = entries.getOrNull(ordinal + 1)
+    fun next(): OrderStatus? = when (this) {
+        RECEIVED -> PREPARING
+        PREPARING -> READY
+        READY -> OUT_FOR_DELIVERY
+        OUT_FOR_DELIVERY -> DELIVERED
+        DELIVERED, REJECTED -> null
+    }
+
+    val isTerminal: Boolean get() = this == DELIVERED || this == REJECTED
 }
 
 data class Addon(
@@ -98,6 +107,8 @@ data class Order(
     val paymentMethod: String = PAY_ON_DELIVERY,
     val rating: Int? = null,
     val feedback: String? = null,
+    val deliveryLatitude: Double? = null,
+    val deliveryLongitude: Double? = null,
 ) {
     companion object {
         const val PAY_ON_DELIVERY = "Pay on delivery"

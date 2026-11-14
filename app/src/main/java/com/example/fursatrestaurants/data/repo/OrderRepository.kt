@@ -61,7 +61,13 @@ class OrderRepository(
 
     fun order(id: String): Order? = orders.value.find { it.id == id }
 
-    suspend fun place(name: String, phone: String, address: String): Result<Order> {
+    suspend fun place(
+        name: String,
+        phone: String,
+        address: String,
+        deliveryLatitude: Double? = null,
+        deliveryLongitude: Double? = null,
+    ): Result<Order> {
         val user = auth.current() ?: return Result.failure(IllegalArgumentException("Sign in required"))
         val items = cart.currentItems()
         if (items.isEmpty()) return Result.failure(IllegalArgumentException("Your cart is empty"))
@@ -89,6 +95,8 @@ class OrderRepository(
             status = OrderStatus.RECEIVED,
             createdAt = now,
             updatedAt = now,
+            deliveryLatitude = deliveryLatitude,
+            deliveryLongitude = deliveryLongitude,
         )
         if (FirebaseGate.ready) {
             try {
@@ -121,6 +129,41 @@ class OrderRepository(
         }
         upsert(updated)
         return Result.success(Unit)
+    }
+
+    suspend fun respondToIncomingOrder(orderId: String, accepted: Boolean): Result<Unit> {
+        val targetStatus = if (accepted) OrderStatus.PREPARING else OrderStatus.REJECTED
+        if (!FirebaseGate.ready) {
+            val role = auth.current()?.role
+            if (role != UserRole.STAFF && role != UserRole.ADMIN) {
+                return Result.failure(IllegalArgumentException("Not allowed"))
+            }
+            val existing = order(orderId) ?: return Result.failure(IllegalArgumentException("Order not found"))
+            if (existing.status != OrderStatus.RECEIVED) {
+                return Result.failure(IllegalStateException("This order has already been handled"))
+            }
+            return updateStatus(orderId, targetStatus)
+        }
+
+        return try {
+            val db = firestore ?: return Result.failure(IllegalStateException("Firebase is unavailable"))
+            val reference = db.collection("orders").document(orderId)
+            val updatedAt = System.currentTimeMillis()
+            db.runTransaction { transaction ->
+                val snapshot = transaction.get(reference)
+                if (!snapshot.exists() || snapshot.getString("status") != OrderStatus.RECEIVED.name) {
+                    throw IllegalStateException("This order has already been handled")
+                }
+                transaction.update(reference, "status", targetStatus.name, "updatedAt", updatedAt)
+                true
+            }.remote()
+            order(orderId)?.let { existing ->
+                upsert(existing.copy(status = targetStatus, updatedAt = updatedAt))
+            }
+            Result.success(Unit)
+        } catch (error: Exception) {
+            Result.failure(IllegalStateException(error.message ?: "Could not respond to this order"))
+        }
     }
 
     suspend fun submitFeedback(orderId: String, stars: Int, note: String): Result<Unit> {

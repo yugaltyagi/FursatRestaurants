@@ -129,6 +129,7 @@ fun OrderStatus.colorRes(): Int = when (this) {
     OrderStatus.READY -> R.color.teal
     OrderStatus.OUT_FOR_DELIVERY -> R.color.info
     OrderStatus.DELIVERED -> R.color.success
+    OrderStatus.REJECTED -> R.color.danger
 }
 
 fun Fragment.orderArgs(orderId: String) = bundleOf(Args.ORDER_ID to orderId)

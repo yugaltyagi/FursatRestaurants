@@ -17,21 +17,22 @@ The project is structured as an MVP using Kotlin, XML, MVVM, Firebase Authentica
 | Staff Authentication | Manually verified | Staff email/password sign-in and Staff role routing tested |
 | Admin Authentication | Manually verified | Admin email/password sign-in and Admin role routing tested |
 | Customer Menu | Implemented | Home categories, food cards, text search, category filter, food details, quantity and add-ons |
-| Cart & Checkout | Implemented | Local cart, totals, GST, delivery fee, checkout, order placement and confirmation |
+| Cart & Checkout | Implemented; location test pending | Local cart, totals, GST, delivery fee, checkout, order placement, confirmation, and optional customer GPS coordinates attached to orders |
 | Orders | Manually verified | Customer order placement, Staff kitchen queue visibility, status updates, and customer tracking tested |
 | Staff Panel | Manually verified | Staff login and Kitchen queue tested; test order appeared and could be progressed |
 | Admin Panel | Manually verified | Admin login and food editing tested; food update synced to Firestore after rules were published |
 | Firebase Wiring | Partially verified | Customer/Auth profiles, menu writes, order flow, and published Firestore rules exercised; image upload and broader rule coverage still need verification |
-| Staff New-Order Alert | Deployed; device test pending | Staff FCM token registration, high-priority order-created push function, and looping alarm notification are implemented; `notifyStaffOfNewOrder` is deployed to Firebase |
+| Staff New-Order Alert | Accept/Reject implemented; device test pending | Staff FCM token registration, high-priority order-created push function, looping alarm, and Accept/Reject actions are implemented; `notifyStaffOfNewOrder` is deployed to Firebase |
+| Delivery Location | Implemented; device test pending | Customer can explicitly attach current GPS coordinates during checkout; staff order details can open navigation to the saved pin |
 | Local Sample Mode | Implemented | Sample Indian menu, demo orders and sample profiles |
-| Build Artifacts | Built | Updated signed debug APK built with the Staff alert; an earlier release build is unsigned and predates the alert changes |
+| Build Artifacts | Built | Updated signed debug APK built with Staff Accept/Reject and customer location navigation; an earlier release build is unsigned and predates these changes |
 | Automated Tests | Partial | Pricing unit-test coverage is documented; broader UI and Firebase integration coverage remains |
 
 ### Manual Verification Completed
 
 The customer flow was exercised with Firebase Phone Authentication: OTP sign-in, profile save, Home access, and another customer sign-in. Staff and Admin email/password accounts were created with matching `users/{UID}` profiles and the expected roles, and both role-specific screens opened successfully.
 
-The Admin edited a food item and confirmed the update appeared in Firestore after publishing rules that allow Admin writes to `foods`. A customer test order appeared in the Staff Kitchen queue; Staff advanced its status and the customer tracking view reflected the change. The new-order Cloud Function is deployed and visible in Firebase. The updated debug APK compiled successfully; the sound alert still needs an end-to-end test on the Staff phone. The earlier unsigned release APK predates these alert changes.
+The Admin edited a food item and confirmed the update appeared in Firestore after publishing rules that allow Admin writes to `foods`. A customer test order appeared in the Staff Kitchen queue; Staff advanced its status and the customer tracking view reflected the change. The new-order Cloud Function is deployed and visible in Firebase. The updated debug APK compiled successfully with Staff Accept/Reject actions and customer delivery coordinates. Staff can accept or reject an incoming order from its detail screen or the ongoing ringing notification; the alarm should stop after the response succeeds. This response flow and the new location feature still need end-to-end device tests. The earlier unsigned release APK predates these changes.
 
 These are manual happy-path checks, not a full QA or security audit. Real SMS delivery can depend on Firebase configuration, phone number, device, and carrier. The unsigned release APK is not ready for direct installation or Play Store upload.
 
@@ -42,7 +43,8 @@ These are manual happy-path checks, not a full QA or security audit. Real SMS de
 | Broader unit, UI, and Firebase integration testing | Not completed; only manual MVP flows were checked in this session |
 | Firebase Storage food-image upload | Not verified end to end |
 | Local/deployed Firestore rules consistency | Review and synchronize before deploying rules from the repository |
-| Background Staff order alert | Install the updated APK on a Staff phone, allow notifications, and verify with a test order while the app is backgrounded |
+| Staff Accept/Reject and background order alert | Install the updated APK on a Staff phone, allow notifications, and verify that Accept changes the order to Preparing, Reject changes it to Rejected, and the alarm stops after a successful response while the app is foregrounded and backgrounded |
+| Delivery coordinates | Place a test order after granting precise location permission; confirm latitude/longitude were saved in Firestore and the Staff navigation button opens the correct map pin |
 | Signed release APK | Optional for now; only needed if a formal release build is wanted. Current testing uses the signed debug APK |
 | Play Store publishing | Deferred; not planned for now |
 | Online payments, push notifications, live delivery map, offers/coupons/loyalty, multi-restaurant support and analytics | Not implemented |
@@ -329,7 +331,11 @@ The staff queue is shared across the kitchen so staff members see the relevant r
 
 ### New-Order Sound Alert
 
-The Android client registers a Staff device's FCM token in `users/{UID}.staffFcmTokens` after notification permission is granted. The `firebase/functions` Cloud Function watches for new `orders/{orderId}` documents and sends a high-priority data message to users whose role is `STAFF`. The Android app starts a foreground media-playback service that loops the device's default alarm tone and displays an ongoing notification with a **Stop sound** action. Opening the Staff order details also stops the sound.
+The Android client registers a Staff device's FCM token in `users/{UID}.staffFcmTokens` after notification permission is granted. The `firebase/functions` Cloud Function watches for new `orders/{orderId}` documents and sends a high-priority data message to users whose role is `STAFF`. The Android app starts a foreground media-playback service that loops the device's default alarm tone. The ongoing notification and Staff order detail screen both provide **Accept** and **Reject** actions while an order is still `RECEIVED`. Accept changes the order to `PREPARING`; Reject changes it to `REJECTED`, which is shown to the customer. The alarm continues until the response succeeds, then stops when no other incoming orders are pending.
+
+### Customer Delivery Location
+
+At checkout, the customer can tap **Use current location** and grant foreground location permission. The app adds the captured `deliveryLatitude` and `deliveryLongitude` to that order in Firestore. This is a one-time location capture for the order, not continuous tracking. The customer must still enter a delivery address, which remains available if location permission is declined or GPS cannot get a fix. Staff can open the saved coordinates from the order details using a maps app. This MVP has no separate Driver role or driver app yet, so navigation is currently available from the Staff order screen. Location permission and map routing still need testing on a physical phone.
 
 The `notifyStaffOfNewOrder` Cloud Function is deployed to the `fursat-restaurants` project in `asia-south2` using Node.js 22. Each Staff device must install the updated app, sign in, allow notifications, and keep its alarm volume audible. Android force-stop, device-specific battery controls, Do Not Disturb, or a muted alarm volume can prevent or silence alerts. Cloud Functions requires the Blaze plan; a one-day Artifact Registry cleanup policy is configured to remove old function images.
 
@@ -544,14 +550,15 @@ When `google-services.json` is present, the Gradle configuration applies the Goo
 
 ## Development Roadmap
 
-The core customer, Staff, Admin, cloud menu update, and order-status happy paths have been manually exercised. The Staff new-order alert function is deployed; the updated APK still needs a device test with notification permission enabled. Remaining work is focused on broader automated/device coverage, verifying image uploads, keeping deployed Firestore rules aligned with the repository, and creating a signed release only if needed. Play Store publishing is currently deferred.
+The core customer, Staff, Admin, cloud menu update, and order-status happy paths have been manually exercised. The Staff new-order alert function is deployed, and the app now includes Accept/Reject actions in the order screen and ringing notification; this response flow and alarm behavior still need a device test with notification permission enabled. Checkout now supports one-time GPS location capture and Staff navigation; permission handling, Firestore coordinate persistence, and map routing still need a physical device test. Remaining work is focused on broader automated/device coverage, verifying image uploads, keeping deployed Firestore rules aligned with the repository, and creating a signed release only if needed. Play Store publishing is currently deferred.
 
 ### Remaining Milestones
 
-1. Install the updated APK on a Staff device, allow notifications, and test `notifyStaffOfNewOrder` with the app in foreground, background, and screen-off states.
-2. Expand unit and UI coverage for authentication, checkout, order status, and role access; verify Firebase Storage image upload on another device.
-3. Keep the repository's Firestore rules synchronized with the rules currently published in Firebase Console; validate access for each role before any future rules deployment.
-4. Continue testing the signed debug APK on target phones. Create a signed release only if broader distribution is needed; Play Store publishing is deferred.
+1. Install the updated APK on a Staff device, allow notifications, and test `notifyStaffOfNewOrder` with the app in foreground, background, and screen-off states; verify Accept/Reject updates and that sound stops only after a successful response.
+2. Place a customer order with location permission granted; confirm the coordinates appear on the Firestore order and Staff can open its pin in Maps.
+3. Expand unit and UI coverage for authentication, checkout, order status, and role access; verify Firebase Storage image upload on another device.
+4. Keep the repository's Firestore rules synchronized with the rules currently published in Firebase Console; validate access for each role before any future rules deployment.
+5. Continue testing the signed debug APK on target phones. Create a signed release only if broader distribution is needed; Play Store publishing is deferred.
 
 ## Future Improvements
 

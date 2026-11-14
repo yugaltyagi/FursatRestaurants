@@ -11,41 +11,69 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.MainActivity
 import com.example.fursatrestaurants.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 class IncomingOrderAlertService : Service() {
+    private val pendingOrderIds = linkedSetOf<String>()
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var player: MediaPlayer? = null
+
+    private val preferences by lazy {
+        getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    }
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        pendingOrderIds.addAll(preferences.getStringSet(PENDING_ORDERS_KEY, emptySet()).orEmpty())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
         val orderId = intent?.getStringExtra(EXTRA_ORDER_ID).orEmpty()
-        val notification = buildNotification(orderId)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        when (intent?.action) {
+            ACTION_ACCEPT -> respondToOrder(orderId, accepted = true)
+            ACTION_REJECT -> respondToOrder(orderId, accepted = false)
+            ACTION_CLEAR -> clearPendingOrder(orderId)
+            ACTION_START -> {
+                if (orderId.isNotBlank()) {
+                    pendingOrderIds.add(orderId)
+                    persistPendingOrders()
+                }
+                if (pendingOrderIds.isEmpty()) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                showForegroundAlert()
+                startAlarm()
+            }
+            else -> {
+                if (pendingOrderIds.isEmpty()) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                showForegroundAlert()
+                startAlarm()
+            }
         }
-        startAlarm()
         return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        serviceScope.cancel()
         player?.let { mediaPlayer ->
             if (mediaPlayer.isPlaying) mediaPlayer.stop()
             mediaPlayer.release()
@@ -53,6 +81,45 @@ class IncomingOrderAlertService : Service() {
         player = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
+    }
+
+    private fun respondToOrder(orderId: String, accepted: Boolean) {
+        if (orderId.isBlank()) return
+        showForegroundAlert()
+        startAlarm()
+        serviceScope.launch {
+            val result = (application as FursatApp).container.orders.respondToIncomingOrder(orderId, accepted)
+            result.onSuccess {
+                clearPendingOrder(orderId)
+            }.onFailure {
+                notificationManager().notify(NOTIFICATION_ID, buildNotification(orderId, it.message))
+            }
+        }
+    }
+
+    private fun clearPendingOrder(orderId: String) {
+        pendingOrderIds.remove(orderId)
+        persistPendingOrders()
+        if (pendingOrderIds.isEmpty()) {
+            stopSelf()
+        } else {
+            showForegroundAlert()
+        }
+    }
+
+    private fun persistPendingOrders() {
+        preferences.edit()
+            .putStringSet(PENDING_ORDERS_KEY, pendingOrderIds.toSet())
+            .apply()
+    }
+
+    private fun showForegroundAlert() {
+        val notification = buildNotification(pendingOrderIds.firstOrNull().orEmpty())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     private fun startAlarm() {
@@ -86,7 +153,7 @@ class IncomingOrderAlertService : Service() {
         }
     }
 
-    private fun buildNotification(orderId: String): Notification {
+    private fun buildNotification(orderId: String, error: String? = null): Notification {
         val openApp = PendingIntent.getActivity(
             this,
             NOTIFICATION_ID,
@@ -95,18 +162,12 @@ class IncomingOrderAlertService : Service() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val stopSound = PendingIntent.getService(
-            this,
-            STOP_REQUEST_CODE,
-            Intent(this, IncomingOrderAlertService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val content = if (orderId.isBlank()) {
-            getString(R.string.new_order_alert_body)
-        } else {
-            getString(R.string.new_order_alert_order, orderId)
+        val content = when {
+            error != null -> error
+            orderId.isBlank() -> getString(R.string.new_order_alert_body)
+            else -> getString(R.string.new_order_alert_order, orderId)
         }
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mark_f)
             .setContentTitle(getString(R.string.new_order_alert_title))
             .setContentText(content)
@@ -116,13 +177,32 @@ class IncomingOrderAlertService : Service() {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setContentIntent(openApp)
-            .addAction(0, getString(R.string.stop_alert), stopSound)
-            .build()
+        if (orderId.isNotBlank()) {
+            builder
+                .addAction(R.drawable.ic_mark_f, getString(R.string.accept_order), responseIntent(orderId, ACTION_ACCEPT))
+                .addAction(R.drawable.ic_mark_f, getString(R.string.reject_order), responseIntent(orderId, ACTION_REJECT))
+        }
+        return builder.build()
     }
+
+    private fun responseIntent(orderId: String, action: String): PendingIntent {
+        val requestCode = orderId.hashCode() * 31 + action.hashCode()
+        val intent = Intent(this, IncomingOrderAlertService::class.java)
+            .setAction(action)
+            .setData(Uri.parse("fursat://staff-order/$action/$orderId"))
+            .putExtra(EXTRA_ORDER_ID, orderId)
+        return PendingIntent.getService(
+            this,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun notificationManager() = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
             getString(R.string.new_order_alert_channel),
@@ -132,19 +212,25 @@ class IncomingOrderAlertService : Service() {
             setSound(null, null)
             enableVibration(false)
         }
-        manager.createNotificationChannel(channel)
+        notificationManager().createNotificationChannel(channel)
     }
 
     companion object {
         private const val CHANNEL_ID = "staff_new_order_alarm_v1"
         private const val NOTIFICATION_ID = 4107
-        private const val STOP_REQUEST_CODE = 4108
+        private const val PREFERENCES_NAME = "staff_order_alerts"
+        private const val PENDING_ORDERS_KEY = "pending_order_ids"
         const val ACTION_START = "com.example.fursatrestaurants.action.START_ORDER_ALERT"
-        const val ACTION_STOP = "com.example.fursatrestaurants.action.STOP_ORDER_ALERT"
+        const val ACTION_ACCEPT = "com.example.fursatrestaurants.action.ACCEPT_ORDER"
+        const val ACTION_REJECT = "com.example.fursatrestaurants.action.REJECT_ORDER"
+        const val ACTION_CLEAR = "com.example.fursatrestaurants.action.CLEAR_ORDER_ALERT"
         const val EXTRA_ORDER_ID = "orderId"
 
-        fun stop(context: Context) {
-            context.stopService(Intent(context, IncomingOrderAlertService::class.java))
+        fun clearOrder(context: Context, orderId: String) {
+            val intent = Intent(context, IncomingOrderAlertService::class.java)
+                .setAction(ACTION_CLEAR)
+                .putExtra(EXTRA_ORDER_ID, orderId)
+            context.startService(intent)
         }
     }
 }
