@@ -77,8 +77,7 @@ class AdminFoodViewModel(app: Application) : AndroidViewModel(app) {
     fun publishSample() {
         viewModelScope.launch {
             val result = menu.publishSample()
-            result.onSuccess { _messages.emit("Sample menu published") }
-                .onFailure { _messages.emit(it.message ?: "Could not publish the sample menu") }
+            result.onFailure { _messages.emit(it.message ?: "Could not publish the sample menu") }
         }
     }
 }

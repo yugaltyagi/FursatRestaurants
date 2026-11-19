@@ -113,6 +113,7 @@
                         android:id="@+id/quantityValue"
                         android:layout_width="40dp"
                         android:layout_height="wrap_content"
+                        android:accessibilityLiveRegion="polite"
                         android:gravity="center"
                         android:textColor="@color/ink"
                         android:textSize="18sp"

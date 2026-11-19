@@ -15,6 +15,7 @@ import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.R
 import com.example.fursatrestaurants.data.repo.OtpEvent
 import com.example.fursatrestaurants.data.repo.PhoneSignIn
+import com.example.fursatrestaurants.data.model.DeliveryAddress
 import com.example.fursatrestaurants.databinding.FragmentOtpBinding
 import com.example.fursatrestaurants.ui.common.back
 import com.example.fursatrestaurants.ui.common.collectStarted
@@ -65,9 +66,32 @@ class OtpFragment : Fragment(R.layout.fragment_otp) {
         }
         binding.continueButton.setOnClickListener {
             val name = binding.nameInput.text?.toString().orEmpty()
+            val city = binding.signupCityInput.text?.toString().orEmpty().trim()
+            val state = binding.signupStateInput.text?.toString().orEmpty().trim()
+            val area = binding.signupAreaInput.text?.toString().orEmpty().trim()
+            val street = binding.signupStreetInput.text?.toString().orEmpty().trim()
             binding.nameLayout.error = if (Validators.isName(name)) null else getString(R.string.error_name)
-            if (binding.nameLayout.error != null) return@setOnClickListener
-            viewModel.complete(name)
+            binding.signupCityLayout.error = if (city.isNotBlank()) null else getString(R.string.required_field)
+            binding.signupStateLayout.error = if (state.isNotBlank()) null else getString(R.string.required_field)
+            binding.signupAreaLayout.error = if (area.isNotBlank()) null else getString(R.string.required_field)
+            binding.signupStreetLayout.error = if (Validators.isAddress(street)) null else getString(R.string.error_address)
+            if (binding.nameLayout.error != null || binding.signupCityLayout.error != null || binding.signupStateLayout.error != null ||
+                binding.signupAreaLayout.error != null || binding.signupStreetLayout.error != null
+            ) return@setOnClickListener
+            viewModel.complete(
+                name,
+                DeliveryAddress(
+                    id = java.util.UUID.randomUUID().toString(),
+                    label = getString(R.string.address_home),
+                    recipientName = name.trim(),
+                    phone = viewModel.ui.value.phone,
+                    streetAddress = street,
+                    area = area,
+                    city = city,
+                    state = state,
+                    isDefault = true,
+                ),
+            )
         }
 
         collectStarted {
@@ -153,7 +177,6 @@ class OtpViewModel(app: Application) : AndroidViewModel(app) {
                     is OtpEvent.CodeSent -> {
                         _ui.update { it.copy(step = OtpStep.CODE, phone = event.phone, loading = false) }
                         startCooldown()
-                        _events.emit(AuthEvent.Message(getApplication<Application>().getString(R.string.otp_sent)))
                     }
                     is OtpEvent.AutoVerified -> finish(event.result)
                     is OtpEvent.Failed -> {
@@ -198,11 +221,11 @@ class OtpViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun complete(name: String) {
+    fun complete(name: String, address: DeliveryAddress) {
         if (_ui.value.loading || _ui.value.step != OtpStep.PROFILE) return
         _ui.update { it.copy(loading = true) }
         viewModelScope.launch {
-            auth.completePhoneProfile(name, "")
+            auth.completePhoneProfile(name, "", address)
                 .onSuccess { user ->
                     _ui.update { it.copy(loading = false) }
                     _events.emit(AuthEvent.SignedIn(user.role))

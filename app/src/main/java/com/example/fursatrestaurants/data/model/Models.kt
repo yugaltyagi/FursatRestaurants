@@ -13,7 +13,32 @@ data class UserProfile(
     val phone: String,
     val address: String,
     val role: UserRole,
+    val savedAddresses: List<DeliveryAddress> = emptyList(),
 )
+
+data class DeliveryAddress(
+    val id: String,
+    val label: String,
+    val recipientName: String,
+    val phone: String,
+    val streetAddress: String,
+    val area: String = "",
+    val apartment: String = "",
+    val postalCode: String = "",
+    val city: String = "",
+    val state: String = "",
+    val instructions: String = "",
+    val mapsLink: String = "",
+    val isDefault: Boolean = false,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+) {
+    val formattedAddress: String
+        get() = listOf(streetAddress, apartment, area, postalCode, city, state)
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .joinToString(", ")
+}
 
 enum class OrderStatus(val label: String) {
     RECEIVED("Received"),
@@ -109,6 +134,7 @@ data class Order(
     val feedback: String? = null,
     val deliveryLatitude: Double? = null,
     val deliveryLongitude: Double? = null,
+    val deliveryMapsLink: String? = null,
 ) {
     companion object {
         const val PAY_ON_DELIVERY = "Pay on delivery"

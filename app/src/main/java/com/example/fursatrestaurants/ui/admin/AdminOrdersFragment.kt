@@ -74,7 +74,6 @@ class AdminOrdersViewModel(app: Application) : AndroidViewModel(app) {
     fun update(orderId: String, status: OrderStatus) {
         viewModelScope.launch {
             orders.updateStatus(orderId, status)
-                .onSuccess { _messages.emit("Status updated") }
                 .onFailure { _messages.emit(it.message ?: "Could not update the status") }
         }
     }

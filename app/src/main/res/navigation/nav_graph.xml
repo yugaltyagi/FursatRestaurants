@@ -73,6 +73,41 @@
         android:name="com.example.fursatrestaurants.ui.profile.ProfileFragment"
         android:label="@string/nav_profile" />
     <fragment
+        android:id="@+id/addressBookFragment"
+        android:name="com.example.fursatrestaurants.ui.address.AddressBookFragment"
+        android:label="@string/my_addresses">
+        <argument
+            android:name="selectOnReturn"
+            android:defaultValue="false"
+            app:argType="boolean" />
+        <argument
+            android:name="editAddressId"
+            android:defaultValue=""
+            app:argType="string" />
+    </fragment>
+    <fragment
+        android:id="@+id/addressEditorFragment"
+        android:name="com.example.fursatrestaurants.ui.address.AddressEditorFragment"
+        android:label="@string/add_address_details">
+        <argument
+            android:name="addressId"
+            android:defaultValue=""
+            app:argType="string" />
+    </fragment>
+    <fragment
+        android:id="@+id/mapPickerFragment"
+        android:name="com.example.fursatrestaurants.ui.address.MapPickerFragment"
+        android:label="@string/map_picker_title">
+        <argument
+            android:name="initialLatitude"
+            android:defaultValue=""
+            app:argType="string" />
+        <argument
+            android:name="initialLongitude"
+            android:defaultValue=""
+            app:argType="string" />
+    </fragment>
+    <fragment
         android:id="@+id/staffOrdersFragment"
         android:name="com.example.fursatrestaurants.ui.staff.StaffOrdersFragment"
         android:label="@string/kitchen" />

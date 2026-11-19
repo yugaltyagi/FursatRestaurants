@@ -116,7 +116,6 @@ class AdminCategoriesViewModel(app: Application) : AndroidViewModel(app) {
     fun rename(category: Category, name: String) {
         viewModelScope.launch {
             menu.saveCategory(category.copy(name = name.trim()))
-                .onSuccess { _messages.emit("Category renamed") }
                 .onFailure { _messages.emit(it.message ?: "Could not rename the category") }
         }
     }

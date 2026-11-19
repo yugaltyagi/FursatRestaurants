@@ -62,19 +62,32 @@ class StaffDetailFragment : Fragment(R.layout.fragment_staff_detail) {
         }
         binding.navigateButton.setOnClickListener {
             val order = orderViewModel.order.value ?: return@setOnClickListener
-            val latitude = order.deliveryLatitude
-            val longitude = order.deliveryLongitude
-            if (latitude == null || longitude == null) {
+            val hasCoordinates = order.deliveryLatitude != null && order.deliveryLongitude != null
+            val destination = if (hasCoordinates) {
+                "${order.deliveryLatitude},${order.deliveryLongitude}"
+            } else {
+                order.address
+            }
+            if (destination.isBlank()) {
                 snack(getString(R.string.delivery_location_missing))
                 return@setOnClickListener
             }
-            val intents = listOf(
-                Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$latitude,$longitude"))
-                    .setPackage("com.google.android.apps.maps"),
-                Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$latitude,$longitude")),
+            val navigationUri = Uri.parse(
+                "google.navigation:q=${Uri.encode(destination, ",")}&mode=d",
             )
-            val opened = intents.any { intent -> runCatching { startActivity(intent) }.isSuccess }
-            if (!opened) snack(getString(R.string.maps_app_unavailable))
+            val mapsIntent = Intent(Intent.ACTION_VIEW, navigationUri)
+                .setPackage("com.google.android.apps.maps")
+            val openedInMaps = runCatching { startActivity(mapsIntent) }.isSuccess
+            if (openedInMaps) return@setOnClickListener
+
+            val directions = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
+                .appendQueryParameter("api", "1")
+                .appendQueryParameter("destination", destination)
+                .appendQueryParameter("travelmode", "driving")
+                .appendQueryParameter("dir_action", "navigate")
+                .build()
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, directions)) }
+                .onFailure { snack(getString(R.string.maps_app_unavailable)) }
         }
         collectStarted {
             launch {
@@ -84,9 +97,12 @@ class StaffDetailFragment : Fragment(R.layout.fragment_staff_detail) {
                     binding.customerName.text = order.customerName
                     binding.customerPhone.text = order.phone
                     binding.customerAddress.text = order.address
-                    val hasCoordinates = order.deliveryLatitude != null && order.deliveryLongitude != null
-                    binding.navigateButton.isVisible = hasCoordinates
-                    binding.locationMissing.isVisible = !hasCoordinates
+                    val shouldOfferDeliveryRoute = order.status == OrderStatus.READY || order.status == OrderStatus.OUT_FOR_DELIVERY
+                    val hasMapDestination = order.address.isNotBlank() || !order.deliveryMapsLink.isNullOrBlank() ||
+                        (order.deliveryLatitude != null && order.deliveryLongitude != null)
+                    binding.navigateButton.isVisible = shouldOfferDeliveryRoute && hasMapDestination
+                    binding.locationMissing.isVisible = shouldOfferDeliveryRoute && !hasMapDestination
+                    binding.navigateButton.setText(R.string.get_me_to_location)
                     binding.steps.setStatus(order.status)
                     binding.items.text = order.linesText()
                     binding.total.text = money(order.total)
@@ -122,8 +138,7 @@ class StaffActionViewModel(app: Application) : AndroidViewModel(app) {
     fun advance(orderId: String, status: com.example.fursatrestaurants.data.model.OrderStatus) {
         viewModelScope.launch {
             val result = orders.updateStatus(orderId, status)
-            result.onSuccess { _messages.emit("Status updated") }
-                .onFailure { _messages.emit(it.message ?: "Could not update the status") }
+            result.onFailure { _messages.emit(it.message ?: "Could not update the status") }
         }
     }
 
@@ -132,7 +147,6 @@ class StaffActionViewModel(app: Application) : AndroidViewModel(app) {
             val result = orders.respondToIncomingOrder(orderId, accepted)
             result.onSuccess {
                 IncomingOrderAlertService.clearOrder(getApplication(), orderId)
-                _messages.emit(if (accepted) "Order accepted" else "Order rejected")
             }.onFailure { _messages.emit(it.message ?: "Could not respond to the order") }
         }
     }

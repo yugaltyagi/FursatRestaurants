@@ -40,8 +40,6 @@ class CartFragment : Fragment(R.layout.fragment_cart) {
             onIncrease = { item ->
                 if (item.quantity < CartRepository.MAX_QUANTITY) {
                     viewModel.setQuantity(item.key, item.quantity + 1)
-                } else {
-                    snack(getString(R.string.max_quantity, CartRepository.MAX_QUANTITY))
                 }
             },
             onDecrease = { item ->

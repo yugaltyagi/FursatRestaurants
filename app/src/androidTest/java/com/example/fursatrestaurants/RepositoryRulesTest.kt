@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.fursatrestaurants.data.local.DemoAccounts
 import com.example.fursatrestaurants.data.local.LocalStore
 import com.example.fursatrestaurants.data.model.Category
+import com.example.fursatrestaurants.data.model.DeliveryAddress
 import com.example.fursatrestaurants.data.model.OrderStatus
 import com.example.fursatrestaurants.data.model.UserRole
 import com.example.fursatrestaurants.data.repo.AuthRepository
@@ -46,7 +47,21 @@ class RepositoryRulesTest {
         requestCode(repo, phone)
         when (val result = repo.verifyOtp(DemoAccounts.DEMO_OTP).getOrThrow()) {
             is PhoneSignIn.Existing -> Unit
-            is PhoneSignIn.NewUser -> repo.completePhoneProfile("Test Customer", "").getOrThrow()
+            is PhoneSignIn.NewUser -> repo.completePhoneProfile(
+                "Test Customer",
+                "",
+                DeliveryAddress(
+                    id = "test-home",
+                    label = "Home",
+                    recipientName = "Test Customer",
+                    phone = phone,
+                    streetAddress = "12 MG Road",
+                    area = "Vijay Nagar",
+                    city = "Indore",
+                    state = "Madhya Pradesh",
+                    isDefault = true,
+                ),
+            ).getOrThrow()
         }
     }
 

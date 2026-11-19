@@ -1,6 +1,14 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
+
+// Keep Maps credentials in the ignored root maps-secrets.properties file.
+val mapsSecrets = Properties().apply {
+    rootProject.file("maps-secrets.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}
+val mapsApiKey = mapsSecrets.getProperty("MAPS_API_KEY", "").trim()
 
 // -PfursatLocal builds without Firebase so the app runs on its on-device sample data.
 if (file("google-services.json").exists() && !project.hasProperty("fursatLocal")) {
@@ -19,6 +27,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
@@ -66,6 +75,7 @@ dependencies {
     implementation(libs.firebase.storage)
     implementation(libs.firebase.messaging)
     implementation(libs.coil)
+    implementation(libs.play.services.maps)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)

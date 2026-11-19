@@ -23,6 +23,10 @@
         android:theme="@style/Theme.FursatRestaurants"
         tools:targetApi="31">
 
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${MAPS_API_KEY}" />
+
 <!--        <provider-->
 <!--            android:name="com.google.firebase.provider.FirebaseInitProvider"-->
 <!--            android:authorities="${applicationId}.firebaseinitprovider"-->

@@ -2,6 +2,7 @@ package com.example.fursatrestaurants.data.local
 
 import com.example.fursatrestaurants.data.model.Addon
 import com.example.fursatrestaurants.data.model.Category
+import com.example.fursatrestaurants.data.model.DeliveryAddress
 import com.example.fursatrestaurants.data.model.FoodItem
 import com.example.fursatrestaurants.data.model.Order
 import com.example.fursatrestaurants.data.model.OrderLine
@@ -20,6 +21,7 @@ fun UserProfile.toJson(): JSONObject = JSONObject()
     .put("phone", phone)
     .put("address", address)
     .put("role", role.name)
+    .put("savedAddresses", JSONArray().apply { savedAddresses.forEach { put(it.toJson()) } })
 
 fun JSONObject.toUser(): UserProfile = UserProfile(
     id = getString("id"),
@@ -28,6 +30,7 @@ fun JSONObject.toUser(): UserProfile = UserProfile(
     phone = optString("phone"),
     address = optString("address"),
     role = runCatching { UserRole.valueOf(getString("role")) }.getOrDefault(UserRole.CUSTOMER),
+    savedAddresses = optJSONArray("savedAddresses").toDeliveryAddresses(),
 )
 
 fun UserProfile.toMap(): Map<String, Any> = mapOf(
@@ -36,7 +39,61 @@ fun UserProfile.toMap(): Map<String, Any> = mapOf(
     "phone" to phone,
     "address" to address,
     "role" to role.name,
+    "savedAddresses" to savedAddresses.map { it.toMap() },
 )
+
+fun DeliveryAddress.toJson(): JSONObject = JSONObject()
+    .put("id", id)
+    .put("label", label)
+    .put("recipientName", recipientName)
+    .put("phone", phone)
+    .put("streetAddress", streetAddress)
+    .put("area", area)
+    .put("apartment", apartment)
+    .put("postalCode", postalCode)
+    .put("city", city)
+    .put("state", state)
+    .put("instructions", instructions)
+    .put("mapsLink", mapsLink)
+    .put("isDefault", isDefault)
+    .put("latitude", latitude ?: JSONObject.NULL)
+    .put("longitude", longitude ?: JSONObject.NULL)
+
+fun JSONObject.toDeliveryAddress(): DeliveryAddress = DeliveryAddress(
+    id = optString("id"),
+    label = optString("label", "Home"),
+    recipientName = optString("recipientName"),
+    phone = optString("phone"),
+    streetAddress = optString("streetAddress"),
+    area = optString("area"),
+    apartment = optString("apartment"),
+    postalCode = optString("postalCode"),
+    city = optString("city"),
+    state = optString("state"),
+    instructions = optString("instructions"),
+    mapsLink = optString("mapsLink"),
+    isDefault = optBoolean("isDefault"),
+    latitude = if (has("latitude") && !isNull("latitude")) optDouble("latitude") else null,
+    longitude = if (has("longitude") && !isNull("longitude")) optDouble("longitude") else null,
+)
+
+fun DeliveryAddress.toMap(): Map<String, Any> = buildMap {
+    put("id", id)
+    put("label", label)
+    put("recipientName", recipientName)
+    put("phone", phone)
+    put("streetAddress", streetAddress)
+    put("area", area)
+    put("apartment", apartment)
+    put("postalCode", postalCode)
+    put("city", city)
+    put("state", state)
+    put("instructions", instructions)
+    put("mapsLink", mapsLink)
+    put("isDefault", isDefault)
+    latitude?.let { put("latitude", it) }
+    longitude?.let { put("longitude", it) }
+}
 
 fun Addon.toJson(): JSONObject = JSONObject()
     .put("id", id)
@@ -133,6 +190,7 @@ fun Order.toJson(): JSONObject = JSONObject()
     .put("feedback", feedback ?: JSONObject.NULL)
     .put("deliveryLatitude", deliveryLatitude ?: JSONObject.NULL)
     .put("deliveryLongitude", deliveryLongitude ?: JSONObject.NULL)
+    .put("deliveryMapsLink", deliveryMapsLink ?: JSONObject.NULL)
 
 fun JSONObject.toOrder(): Order = Order(
     id = getString("id"),
@@ -153,6 +211,7 @@ fun JSONObject.toOrder(): Order = Order(
     feedback = if (isNull("feedback")) null else optString("feedback").ifBlank { null },
     deliveryLatitude = if (has("deliveryLatitude") && !isNull("deliveryLatitude")) optDouble("deliveryLatitude") else null,
     deliveryLongitude = if (has("deliveryLongitude") && !isNull("deliveryLongitude")) optDouble("deliveryLongitude") else null,
+    deliveryMapsLink = if (has("deliveryMapsLink") && !isNull("deliveryMapsLink")) optString("deliveryMapsLink") else null,
 )
 
 fun Order.toMap(): Map<String, Any> {
@@ -175,6 +234,7 @@ fun Order.toMap(): Map<String, Any> {
     feedback?.let { map["feedback"] = it }
     deliveryLatitude?.let { map["deliveryLatitude"] = it }
     deliveryLongitude?.let { map["deliveryLongitude"] = it }
+    deliveryMapsLink?.let { map["deliveryMapsLink"] = it }
     return map
 }
 
@@ -194,6 +254,14 @@ fun JSONObject.toCartLine(): StoredCartLine {
 }
 
 fun JSONArray.toUsers(): List<UserProfile> = mapObjects { it.toUser() }
+
+fun JSONArray?.toDeliveryAddresses(): List<DeliveryAddress> = this?.let { array ->
+    buildList {
+        for (index in 0 until array.length()) {
+            runCatching { array.getJSONObject(index).toDeliveryAddress() }.getOrNull()?.let(::add)
+        }
+    }
+}.orEmpty()
 
 fun JSONArray.toFoods(): List<FoodItem> = mapObjects { it.toFood() }
 
@@ -224,6 +292,29 @@ fun DocumentSnapshot.toUserOrNull(): UserProfile? {
         phone = getString("phone").orEmpty(),
         address = getString("address").orEmpty(),
         role = role,
+        savedAddresses = (get("savedAddresses") as? List<*>)?.mapNotNull { it.toDeliveryAddressOrNull() }.orEmpty(),
+    )
+}
+
+private fun Any?.toDeliveryAddressOrNull(): DeliveryAddress? {
+    val map = this as? Map<*, *> ?: return null
+    val id = map["id"] as? String ?: return null
+    return DeliveryAddress(
+        id = id,
+        label = map["label"] as? String ?: "Home",
+        recipientName = map["recipientName"] as? String ?: "",
+        phone = map["phone"] as? String ?: "",
+        streetAddress = map["streetAddress"] as? String ?: "",
+        area = map["area"] as? String ?: "",
+        apartment = map["apartment"] as? String ?: "",
+        postalCode = map["postalCode"] as? String ?: "",
+        city = map["city"] as? String ?: "",
+        state = map["state"] as? String ?: "",
+        instructions = map["instructions"] as? String ?: "",
+        mapsLink = map["mapsLink"] as? String ?: "",
+        isDefault = map["isDefault"] as? Boolean ?: false,
+        latitude = (map["latitude"] as? Number)?.toDouble(),
+        longitude = (map["longitude"] as? Number)?.toDouble(),
     )
 }
 
@@ -273,6 +364,7 @@ fun DocumentSnapshot.toOrderOrNull(): Order? {
         feedback = getString("feedback")?.ifBlank { null },
         deliveryLatitude = (get("deliveryLatitude") as? Number)?.toDouble(),
         deliveryLongitude = (get("deliveryLongitude") as? Number)?.toDouble(),
+        deliveryMapsLink = getString("deliveryMapsLink"),
     )
 }
 

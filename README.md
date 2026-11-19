@@ -16,23 +16,24 @@ The project is structured as an MVP using Kotlin, XML, MVVM, Firebase Authentica
 | Customer Authentication | Manually verified | Phone OTP sign-in, customer profile creation in Firestore, returning-customer sign-in, and navigation to Home tested |
 | Staff Authentication | Manually verified | Staff email/password sign-in and Staff role routing tested |
 | Admin Authentication | Manually verified | Admin email/password sign-in and Admin role routing tested |
-| Customer Menu | Implemented | Home categories, food cards, text search, category filter, food details, quantity and add-ons |
-| Cart & Checkout | Implemented; location test pending | Local cart, totals, GST, delivery fee, checkout, order placement, confirmation, and optional customer GPS coordinates attached to orders |
+| Customer Menu | Implemented; latest UI build pending | Home categories, food cards, text search, category filter, food details, add-ons, and inline Home-card quantity controls that show − / quantity / + after adding |
+| Cart & Checkout | Implemented; latest build/device check pending | Local cart, totals, GST, delivery fee, order placement, saved-address selection and CRUD, default selection, and optional map pins; Checkout no longer has a current-location refresh button |
 | Orders | Manually verified | Customer order placement, Staff kitchen queue visibility, status updates, and customer tracking tested |
 | Staff Panel | Manually verified | Staff login and Kitchen queue tested; test order appeared and could be progressed |
 | Admin Panel | Manually verified | Admin login and food editing tested; food update synced to Firestore after rules were published |
 | Firebase Wiring | Partially verified | Customer/Auth profiles, menu writes, order flow, and published Firestore rules exercised; image upload and broader rule coverage still need verification |
 | Staff New-Order Alert | Accept/Reject implemented; device test pending | Staff FCM token registration, high-priority order-created push function, looping alarm, and Accept/Reject actions are implemented; `notifyStaffOfNewOrder` is deployed to Firebase |
-| Delivery Location | Implemented; device test pending | Customer can explicitly attach current GPS coordinates during checkout; staff order details can open navigation to the saved pin |
+| Delivery Location | Implemented; physical-device test pending | Address editor supports current-location capture and an in-app map picker with a fixed center pin, current-location dot, and recenter control. Coordinates are saved with the address and order; Staff can open Google Maps directions when an order is Ready |
+| Saved Delivery Addresses | Implemented; physical-device test pending | Customer can view, add, edit, delete, select, and set a default Home/Work/Hotel/Other address; addresses are stored on the customer's profile |
 | Local Sample Mode | Implemented | Sample Indian menu, demo orders and sample profiles |
-| Build Artifacts | Built | Updated signed debug APK built with Staff Accept/Reject and customer location navigation; an earlier release build is unsigned and predates these changes |
-| Automated Tests | Partial | Pricing unit-test coverage is documented; broader UI and Firebase integration coverage remains |
+| Build Artifacts | Rebuild pending | A previous debug APK exists, but it predates the latest Checkout, menu-card quantity, and Android-test source edits; the release APK is not current |
+| Automated Tests | Source fixes made; compile pending | Android UI/repository test code was updated for saved-address checkout and required first-customer address creation; latest Android test compilation has not yet been verified |
 
 ### Manual Verification Completed
 
 The customer flow was exercised with Firebase Phone Authentication: OTP sign-in, profile save, Home access, and another customer sign-in. Staff and Admin email/password accounts were created with matching `users/{UID}` profiles and the expected roles, and both role-specific screens opened successfully.
 
-The Admin edited a food item and confirmed the update appeared in Firestore after publishing rules that allow Admin writes to `foods`. A customer test order appeared in the Staff Kitchen queue; Staff advanced its status and the customer tracking view reflected the change. The new-order Cloud Function is deployed and visible in Firebase. The updated debug APK compiled successfully with Staff Accept/Reject actions and customer delivery coordinates. Staff can accept or reject an incoming order from its detail screen or the ongoing ringing notification; the alarm should stop after the response succeeds. This response flow and the new location feature still need end-to-end device tests. The earlier unsigned release APK predates these changes.
+The Admin edited a food item and confirmed the update appeared in Firestore after publishing rules that allow Admin writes to `foods`. A customer test order appeared in the Staff Kitchen queue; Staff advanced its status and the customer tracking view reflected the change. The new-order Cloud Function is deployed and visible in Firebase. Earlier app builds included Staff Accept/Reject, saved address management, Google Maps pin selection, and a Staff directions action available from Ready onward. Recent Checkout, inline menu quantity, and Android-test updates have not yet been rebuilt or verified. The Maps key and map flow, address deletion, and directions still need physical-device verification. Staff can accept or reject an incoming order from its detail screen or the ongoing ringing notification; alarm behavior still needs device testing. The earlier unsigned release APK predates these changes.
 
 These are manual happy-path checks, not a full QA or security audit. Real SMS delivery can depend on Firebase configuration, phone number, device, and carrier. The unsigned release APK is not ready for direct installation or Play Store upload.
 
@@ -41,11 +42,14 @@ These are manual happy-path checks, not a full QA or security audit. Real SMS de
 | Item | Status |
 |---|---|
 | Broader unit, UI, and Firebase integration testing | Not completed; only manual MVP flows were checked in this session |
+| Latest Android test compilation and debug APK | Pending; recent stale test references and a required delivery-address argument were corrected in test sources, but compilation has not been rerun |
+| Home-card quantity control | Implemented in source; rebuild and device check pending |
 | Firebase Storage food-image upload | Not verified end to end |
 | Local/deployed Firestore rules consistency | Review and synchronize before deploying rules from the repository |
 | Staff Accept/Reject and background order alert | Install the updated APK on a Staff phone, allow notifications, and verify that Accept changes the order to Preparing, Reject changes it to Rejected, and the alarm stops after a successful response while the app is foregrounded and backgrounded |
-| Delivery coordinates | Place a test order after granting precise location permission; confirm latitude/longitude were saved in Firestore and the Staff navigation button opens the correct map pin |
-| Signed release APK | Optional for now; only needed if a formal release build is wanted. Current testing uses the signed debug APK |
+| Delivery coordinates and route | Pin an address, place a test order, confirm latitude/longitude were saved, mark the order Ready, and verify **Get me to the location** opens the correct Google Maps route |
+| Saved addresses | Add several addresses, view each card, edit one, delete one, set/change the default, select addresses for orders, and confirm persistence after signing out and back in |
+| Signed release APK | Optional for now; only needed if a formal release build is wanted. The latest source changes do not yet have a rebuilt APK |
 | Play Store publishing | Deferred; not planned for now |
 | Online payments, push notifications, live delivery map, offers/coupons/loyalty, multi-restaurant support and analytics | Not implemented |
 
@@ -82,8 +86,8 @@ For a new customer:
 1. Enter a mobile number.
 2. Request an OTP.
 3. Verify the OTP.
-4. Enter the required profile information, including name.
-5. Create the customer profile.
+4. Enter the customer's name and required delivery address, including area, city, and state.
+5. Save the address as the default Home address and create the customer profile.
 6. Continue to the customer Home screen.
 
 The customer role is assigned automatically as `CUSTOMER`. Customers cannot select or assign themselves staff or administrator permissions.
@@ -118,7 +122,7 @@ Splash
 → Request OTP
 → Verify OTP
 → Existing Customer / New Customer
-→ New Customer Name Entry (if required)
+→ New Customer Profile (name + required delivery address, if first sign-in)
 → Home / Menu
 → Select Food
 → Food Details
@@ -289,7 +293,8 @@ The Firestore document ID should match the corresponding Firebase Authentication
 - Filter the visible menu by category.
 - Search food by name.
 - Food cards with image, description, price, and rating.
-- Food details with quantity controls and optional add-ons.
+- Home food cards switch from **Add** to inline **− / quantity / +** controls after adding; Food Details also supports quantity controls and optional add-ons.
+- Home-card quantity changes update the visible count without a success toast; unavailable-item and other critical errors remain visible.
 - Local cart persistence.
 - Item quantity updates and removal confirmation.
 - Checkout with customer details and delivery address.
@@ -327,7 +332,7 @@ Out for Delivery
 Delivered
 ```
 
-The staff queue is shared across the kitchen so staff members see the relevant restaurant orders. Each order detail view contains customer information, delivery address, selected items, quantities, totals, and current status.
+The staff queue is shared across the kitchen so staff members see the relevant restaurant orders. Each order detail view contains customer information, delivery address, selected items, quantities, totals, and current status. Successful stage changes do not show routine toast messages; errors that prevent an update are still surfaced.
 
 ### New-Order Sound Alert
 
@@ -335,7 +340,7 @@ The Android client registers a Staff device's FCM token in `users/{UID}.staffFcm
 
 ### Customer Delivery Location
 
-At checkout, the customer can tap **Use current location** and grant foreground location permission. The app adds the captured `deliveryLatitude` and `deliveryLongitude` to that order in Firestore. This is a one-time location capture for the order, not continuous tracking. The customer must still enter a delivery address, which remains available if location permission is declined or GPS cannot get a fix. Staff can open the saved coordinates from the order details using a maps app. This MVP has no separate Driver role or driver app yet, so navigation is currently available from the Staff order screen. Location permission and map routing still need testing on a physical phone.
+Customers can save multiple addresses labelled **Home**, **Work**, **Hotel**, or **Other**, select one for an order, edit it, and choose a default. The list is stored in `users/{UID}.savedAddresses` as address maps with label, recipient, phone, street, area, apartment, postal code, city, state, delivery instructions, default flag, and optional latitude/longitude. A legacy `users/{UID}.address` is offered as a temporary Home address; saving it into the address book migrates it into the saved-address list. In the full-page address editor, customers can use **Use current location** to capture GPS and attempt reverse geocoding, or open **Pin address on map**. The map shows the device location as a blue dot and keeps a fixed pin at the map center; panning moves the selected point, and the recenter control returns to the device location. Checkout uses the selected saved address and no longer offers a separate location-refresh action that could replace its saved pin. The app saves `deliveryLatitude` and `deliveryLongitude` on both the address and the order. This is a one-time location capture, not continuous tracking. Staff can open the order's saved coordinates in Google Maps directions. This MVP has no separate Driver role or driver app yet, so navigation is currently available from the Staff order screen. Physical-phone verification of permission, reverse geocoding, saved coordinates, and routing remains pending.
 
 The `notifyStaffOfNewOrder` Cloud Function is deployed to the `fursat-restaurants` project in `asia-south2` using Node.js 22. Each Staff device must install the updated app, sign in, allow notifications, and keep its alarm volume audible. Android force-stop, device-specific battery controls, Do Not Disturb, or a muted alarm volume can prevent or silence alerts. Cloud Functions requires the Blaze plan; a one-day Artifact Registry cleanup policy is configured to remove old function images.
 
@@ -368,7 +373,9 @@ Cloud Functions deployment requires the Firebase project to be on the Blaze plan
 - Splash
 - Phone Number Login
 - OTP Verification
-- New Customer Name Entry
+- New Customer Profile and required delivery address
+- My Addresses and full-page Address Editor
+- In-app Map Pin Picker
 - Home / Food Menu
 - Food Details
 - Cart
@@ -504,7 +511,7 @@ The app uses one Navigation Component graph and one activity.
 - Signed-out users first reach the phone OTP screen; Staff/Admin can open the email/password screen from its Staff/Admin entry point.
 - After customer OTP verification, the app loads `users/{UID}` from Firestore.
 - Existing customers continue to Home.
-- New customers are asked to enter their name and complete profile creation.
+- New customers must enter their name and a complete delivery address before profile creation; the address is saved as the default Home address.
 - Staff and Admin users are routed according to their verified Firestore roles.
 - Customer bottom navigation provides access to Home, Orders, Cart, and Profile.
 - Home opens Food Details.
@@ -550,15 +557,20 @@ When `google-services.json` is present, the Gradle configuration applies the Goo
 
 ## Development Roadmap
 
-The core customer, Staff, Admin, cloud menu update, and order-status happy paths have been manually exercised. The Staff new-order alert function is deployed, and the app now includes Accept/Reject actions in the order screen and ringing notification; this response flow and alarm behavior still need a device test with notification permission enabled. Checkout now supports one-time GPS location capture and Staff navigation; permission handling, Firestore coordinate persistence, and map routing still need a physical device test. Remaining work is focused on broader automated/device coverage, verifying image uploads, keeping deployed Firestore rules aligned with the repository, and creating a signed release only if needed. Play Store publishing is currently deferred.
+The core customer, Staff, Admin, cloud menu update, and order-status happy paths have been manually exercised. The Staff new-order alert function is deployed, and the app includes Accept/Reject actions and a ringing notification; this response flow and alarm behavior still need a device test with notification permission enabled. Checkout supports saved addresses with recipient choice, Home/Work/Hotel/Other labels, area/locality, full address, optional Google Maps link, and contact details. Customers can manage saved addresses from Profile or Checkout. Current-location lookup attempts reverse geocoding so the address text can be reviewed and corrected; Android geocoding depends on the device/network and can return no result, while map coordinates remain available. New customer signup requires city, area, and a complete delivery address and saves it as the default Home address. Latest source changes include inline Home-card quantity controls and updated Android test calls, but the latest sources have not been rebuilt; address-management and route flows still need physical-device/Firebase verification. Play Store publishing is currently deferred.
+
+The customer Profile screen groups order shortcuts, address book, payment settings, and account information. A dedicated My Addresses screen is shared between Profile and Checkout. Add/edit opens a full-page address editor with separate City and State fields, address details, recipient information, current-location capture, and manual pin selection in an in-app Google map. Customers can add or edit addresses in either flow, set a default, and select one for the current order; placed orders retain an address snapshot. Checkout shows the selected address card and leaves its saved map pin unchanged. Add a Google Maps key to the ignored root `maps-secrets.properties` file (`MAPS_API_KEY=...`) and enable Maps SDK for Android in Google Cloud before using the map picker. Restrict the key to the Android app package `com.example.fursatrestaurants` and the signing certificate SHA-1 used for the build. Address lookup/autocomplete is not configured. Payment settings accurately show Pay on Delivery as the available method; notification preferences open Android's app notification settings. About, privacy, help, and appearance currently show concise in-app information; a dedicated customer support channel and additional appearance modes are not configured.
 
 ### Remaining Milestones
 
 1. Install the updated APK on a Staff device, allow notifications, and test `notifyStaffOfNewOrder` with the app in foreground, background, and screen-off states; verify Accept/Reject updates and that sound stops only after a successful response.
-2. Place a customer order with location permission granted; confirm the coordinates appear on the Firestore order and Staff can open its pin in Maps.
-3. Expand unit and UI coverage for authentication, checkout, order status, and role access; verify Firebase Storage image upload on another device.
-4. Keep the repository's Firestore rules synchronized with the rules currently published in Firebase Console; validate access for each role before any future rules deployment.
-5. Continue testing the signed debug APK on target phones. Create a signed release only if broader distribution is needed; Play Store publishing is deferred.
+2. Verify first-time customer signup blocks continuation until city, area, and complete address are entered, and confirms the default Home address is stored.
+3. Install the rebuilt APK and verify tap-to-place pin selection, current-location results, and reverse-geocoded fields on a physical phone.
+4. Add, view, edit, and delete multiple addresses, including recipient choice and Google Maps link; verify persistence after sign-out/sign-in and check that marking an order Ready reveals **Get me to the location** and opens directions to its pin/address.
+5. Rebuild and compile the updated Android test sources; then verify inline menu quantity controls, Checkout address selection, address CRUD, and order routing on a physical device.
+6. Expand unit and UI coverage for authentication, checkout, order status, and role access; verify Firebase Storage image upload on another device.
+7. Keep the repository's Firestore rules synchronized with the rules currently published in Firebase Console; validate access for each role before any future rules deployment.
+8. Continue testing the debug APK on target phones. Create a signed release only if broader distribution is needed; Play Store publishing is deferred.
 
 ## Future Improvements
 
@@ -594,3 +606,4 @@ The core customer, Staff, Admin, cloud menu update, and order-status happy paths
 - Real SMS delivery depends on Firebase Phone Authentication configuration and the SMS region policy.
 - The published console rules were exercised for the tested Admin menu update and customer/Staff order flow; review local-versus-console rules before a future rules deployment.
 - The current debug APK is for testing. The release APK is unsigned; Play Store publishing is not part of the current plan.
+    

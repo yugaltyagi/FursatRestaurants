@@ -53,11 +53,10 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             },
             onAdd = { food ->
                 val added = viewModel.add(food)
-                val text = if (added) getString(R.string.added_to_cart) else getString(R.string.unavailable)
-                val bar = Snackbar.make(binding.root, text, Snackbar.LENGTH_SHORT)
-                if (added) bar.setAction(R.string.view_cart) { findNavController().navigate(R.id.cartFragment) }
-                bar.show()
+                if (!added) Snackbar.make(binding.root, R.string.unavailable, Snackbar.LENGTH_LONG).show()
             },
+            onIncrease = { food -> viewModel.add(food) },
+            onDecrease = { food -> viewModel.decrease(food) },
         )
         binding.searchInput.doAfterTextChanged {
             scrollToTop = true
@@ -72,7 +71,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             launch { viewModel.greeting.collect { binding.greeting.text = getString(R.string.hello_name, it) } }
             launch { viewModel.chips.collect { categories.submitList(it) } }
             launch {
-                viewModel.foods.collect { list ->
+                viewModel.foodRows.collect { list ->
                     foods.submitList(list) {
                         if (scrollToTop) binding.foodList.scrollToPosition(0)
                         scrollToTop = false
@@ -117,6 +116,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 (term.isEmpty() || food.name.contains(term, true) || food.description.contains(term, true))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val foodRows = combine(foods, container.cart.items) { menuFoods, cartItems ->
+        menuFoods.map { food ->
+            val quantity = cartItems.firstOrNull { it.foodId == food.id && it.addonIds.isEmpty() }?.quantity ?: 0
+            FoodRow(food, quantity)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val chips = combine(container.menu.categories, selected) { categories, current ->
         listOf(CategoryChip(ALL, "All", current == ALL)) + categories.map {
             CategoryChip(it.id, it.name, it.id == current)
@@ -137,12 +142,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun add(food: FoodItem): Boolean = container.cart.add(food, 1, emptyList())
 
+    fun decrease(food: FoodItem) {
+        val line = container.cart.currentItems().firstOrNull { it.foodId == food.id && it.addonIds.isEmpty() } ?: return
+        if (line.quantity <= 1) container.cart.remove(line.key) else container.cart.setQuantity(line.key, line.quantity - 1)
+    }
+
     companion object {
         const val ALL = "all"
     }
 }
 
 data class CategoryChip(val id: String, val name: String, val selected: Boolean)
+data class FoodRow(val food: FoodItem, val quantity: Int)
 
 private class CategoryAdapter(
     private val onClick: (String) -> Unit,
@@ -172,7 +183,9 @@ private class CategoryAdapter(
 private class FoodAdapter(
     private val onOpen: (FoodItem) -> Unit,
     private val onAdd: (FoodItem) -> Unit,
-) : ListAdapter<FoodItem, FoodAdapter.Holder>(DIFF) {
+    private val onIncrease: (FoodItem) -> Unit,
+    private val onDecrease: (FoodItem) -> Unit,
+) : ListAdapter<FoodRow, FoodAdapter.Holder>(DIFF) {
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         return Holder(ItemFoodBinding.inflate(LayoutInflater.from(parent.context), parent, false))
     }
@@ -180,7 +193,8 @@ private class FoodAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
 
     inner class Holder(private val binding: ItemFoodBinding) : RecyclerView.ViewHolder(binding.root) {
-        fun bind(food: FoodItem) {
+        fun bind(row: FoodRow) {
+            val food = row.food
             binding.foodName.text = food.name
             binding.foodDescription.text = food.description
             binding.foodRating.text = "${food.rating} ★"
@@ -188,14 +202,19 @@ private class FoodAdapter(
             binding.foodImage.loadFood(food.imageUrl)
             binding.foodImage.contentDescription = binding.root.context.getString(R.string.cd_food_image, food.name)
             binding.root.setOnClickListener { onOpen(food) }
+            binding.addButton.isVisible = row.quantity == 0
+            binding.quantityControl.isVisible = row.quantity > 0
+            binding.quantityValue.text = row.quantity.toString()
             binding.addButton.setOnClickListener { onAdd(food) }
+            binding.decreaseButton.setOnClickListener { onDecrease(food) }
+            binding.increaseButton.setOnClickListener { onIncrease(food) }
         }
     }
 
     companion object {
-        val DIFF = object : DiffUtil.ItemCallback<FoodItem>() {
-            override fun areItemsTheSame(oldItem: FoodItem, newItem: FoodItem) = oldItem.id == newItem.id
-            override fun areContentsTheSame(oldItem: FoodItem, newItem: FoodItem) = oldItem == newItem
+        val DIFF = object : DiffUtil.ItemCallback<FoodRow>() {
+            override fun areItemsTheSame(oldItem: FoodRow, newItem: FoodRow) = oldItem.food.id == newItem.food.id
+            override fun areContentsTheSame(oldItem: FoodRow, newItem: FoodRow) = oldItem == newItem
         }
     }
 }

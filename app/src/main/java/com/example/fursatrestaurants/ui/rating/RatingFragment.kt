@@ -43,7 +43,6 @@ class RatingFragment : Fragment(R.layout.fragment_rating) {
                 binding.submitButton.isEnabled = true
                 when (event) {
                     RatingEvent.Saved -> {
-                        snack(getString(R.string.feedback_thanks))
                         findNavController().navigateUp()
                     }
                     is RatingEvent.Message -> snack(event.text)

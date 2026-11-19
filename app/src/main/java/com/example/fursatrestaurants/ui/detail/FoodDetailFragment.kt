@@ -53,10 +53,9 @@ class FoodDetailFragment : Fragment(R.layout.fragment_food_detail) {
         binding.increaseButton.setOnClickListener { viewModel.increase() }
         binding.addToCartButton.setOnClickListener {
             val added = viewModel.addToCart()
-            val bar = Snackbar.make(binding.root, if (added) R.string.added_to_cart else R.string.unavailable, Snackbar.LENGTH_SHORT)
+            if (!added) Snackbar.make(binding.root, R.string.unavailable, Snackbar.LENGTH_LONG)
                 .setAnchorView(binding.bottomBar)
-            if (added) bar.setAction(R.string.view_cart) { findNavController().navigate(R.id.cartFragment) }
-            bar.show()
+                .show()
         }
 
         collectStarted {

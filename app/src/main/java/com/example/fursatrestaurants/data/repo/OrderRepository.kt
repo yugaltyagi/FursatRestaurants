@@ -67,6 +67,7 @@ class OrderRepository(
         address: String,
         deliveryLatitude: Double? = null,
         deliveryLongitude: Double? = null,
+        deliveryMapsLink: String? = null,
     ): Result<Order> {
         val user = auth.current() ?: return Result.failure(IllegalArgumentException("Sign in required"))
         val items = cart.currentItems()
@@ -97,6 +98,7 @@ class OrderRepository(
             updatedAt = now,
             deliveryLatitude = deliveryLatitude,
             deliveryLongitude = deliveryLongitude,
+            deliveryMapsLink = deliveryMapsLink?.takeIf(String::isNotBlank),
         )
         if (FirebaseGate.ready) {
             try {

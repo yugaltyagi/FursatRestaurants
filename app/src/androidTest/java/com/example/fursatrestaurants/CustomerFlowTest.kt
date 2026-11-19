@@ -14,6 +14,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import com.example.fursatrestaurants.data.local.DemoAccounts
 import com.example.fursatrestaurants.TestUi.launch
 import com.example.fursatrestaurants.TestUi.loginCustomer
 import com.example.fursatrestaurants.TestUi.logoutCustomer
@@ -114,7 +115,7 @@ class CustomerFlowTest {
             waitPresent(allOf(withId(R.id.totalValue), withText("₹825.90")))
             tap(withId(R.id.checkoutButton))
 
-            waitFor(allOf(withId(R.id.nameInput), withText("Aarav Mehta")))
+            waitFor(allOf(withId(R.id.addressText), withText(DemoAccounts.ADDRESS)))
             waitPresent(allOf(withId(R.id.summaryText), withText("2 × Butter Chicken (Extra butter)")))
             waitPresent(allOf(withId(R.id.placeOrderButton), withText("Place order · ₹825.90")))
             tap(withId(R.id.placeOrderButton))
@@ -185,19 +186,13 @@ class CustomerFlowTest {
     }
 
     @Test
-    fun checkoutValidatesDeliveryDetails() {
+    fun checkoutShowsSavedDeliveryAddress() {
         launch().use {
             loginCustomer()
             addFromHome("Masala Chai")
             tap(withId(R.id.cartFragment))
             tap(withId(R.id.checkoutButton))
-            type(R.id.nameInput, "")
-            type(R.id.phoneInput, "12345")
-            type(R.id.addressInput, "short")
-            tap(withId(R.id.placeOrderButton))
-            seeText("Enter your name")
-            seeText("Enter a 10-digit phone number")
-            seeText("Enter a delivery address")
+            waitFor(allOf(withId(R.id.addressText), withText(DemoAccounts.ADDRESS)))
             waitFor(withId(R.id.placeOrderButton))
         }
     }
@@ -246,21 +241,14 @@ class CustomerFlowTest {
     }
 
     @Test
-    fun profileShowsDetailsAndSavesChanges() {
+    fun profileShowsDetailsAndAddressBook() {
         launch().use {
             loginCustomer()
             tap(withId(R.id.profileFragment))
             waitFor(allOf(withId(R.id.displayName), withText("Aarav Mehta")))
             waitFor(allOf(withId(R.id.displayEmail), withText("customer@fursat.com")))
-            type(R.id.phoneInput, "123")
-            tap(withId(R.id.saveButton))
-            seeText("Enter a 10-digit phone number")
-            type(R.id.phoneInput, "9876543210")
-            type(R.id.addressInput, "12, MG Road, Indore")
-            tap(withId(R.id.saveButton))
-            seeText("Saved")
-            tap(withId(R.id.ordersCard))
-            waitFor(withText("FR9P3L7A"))
+            tap(withId(R.id.addressBookRow))
+            waitFor(allOf(withId(R.id.addressText), withText(DemoAccounts.ADDRESS)))
         }
     }
 
@@ -269,14 +257,19 @@ class CustomerFlowTest {
         launch().use {
             loginCustomer()
             tap(withId(R.id.profileFragment))
-            type(R.id.addressInput, "12, MG Road, Indore")
-            tap(withId(R.id.saveButton))
-            seeText("Saved")
+            tap(withId(R.id.addressBookRow))
+            tap(withId(R.id.addAddressButton))
+            type(R.id.streetAddressInput, "12, MG Road")
+            type(R.id.areaInput, "Vijay Nagar")
+            type(R.id.cityInput, "Indore")
+            type(R.id.stateInput, "Madhya Pradesh")
+            tap(withId(R.id.saveAddressButton))
+            waitFor(allOf(withId(R.id.addressText), withText(org.hamcrest.Matchers.containsString("12, MG Road"))))
             tap(withId(R.id.homeFragment))
             addFromHome("Masala Chai")
             tap(withId(R.id.cartFragment))
             tap(withId(R.id.checkoutButton))
-            waitFor(allOf(withId(R.id.addressInput), withText("12, MG Road, Indore")))
+            waitFor(allOf(withId(R.id.addressText), withText(org.hamcrest.Matchers.containsString("12, MG Road"))))
         }
     }
 
@@ -325,9 +318,8 @@ class CustomerFlowTest {
             addFromHome("Mango Lassi")
             tap(withId(R.id.cartFragment))
             tap(withId(R.id.checkoutButton))
-            type(R.id.addressInput, "45, Park Street, Kolkata")
             scenario.recreate()
-            waitFor(allOf(withId(R.id.addressInput), withText("45, Park Street, Kolkata")))
+            waitFor(allOf(withId(R.id.addressText), withText(DemoAccounts.ADDRESS)))
             tap(withId(R.id.placeOrderButton))
             waitFor(withText("Order placed"))
         }

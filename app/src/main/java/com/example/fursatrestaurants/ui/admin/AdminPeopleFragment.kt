@@ -106,7 +106,6 @@ class AdminPeopleViewModel(app: Application, private val role: UserRole) : Andro
     fun setRole(userId: String, role: UserRole) {
         viewModelScope.launch {
             auth.setRole(userId, role)
-                .onSuccess { _messages.emit("Role updated") }
                 .onFailure { _messages.emit(it.message ?: "Could not update that account") }
         }
     }
@@ -114,7 +113,6 @@ class AdminPeopleViewModel(app: Application, private val role: UserRole) : Andro
     fun addStaff(name: String, identifier: String, phone: String, password: String) {
         viewModelScope.launch {
             auth.addStaff(name, identifier, phone, password)
-                .onSuccess { _messages.emit("Staff access updated") }
                 .onFailure { _messages.emit(it.message ?: "Could not add staff") }
         }
     }

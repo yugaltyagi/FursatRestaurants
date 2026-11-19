@@ -569,6 +569,7 @@ import com.example.fursatrestaurants.data.local.LocalStore
 import com.example.fursatrestaurants.data.local.Passwords
 import com.example.fursatrestaurants.data.local.toMap
 import com.example.fursatrestaurants.data.local.toUserOrNull
+import com.example.fursatrestaurants.data.model.DeliveryAddress
 import com.example.fursatrestaurants.data.model.Session
 import com.example.fursatrestaurants.data.model.UserProfile
 import com.example.fursatrestaurants.data.model.UserRole
@@ -871,7 +872,8 @@ class AuthRepository(
 
     suspend fun completePhoneProfile(
         name: String,
-        email: String
+        email: String,
+        deliveryAddress: DeliveryAddress,
     ): Result<UserProfile> {
         val cleanName = name.trim()
         val cleanEmail = email.trim().lowercase()
@@ -880,6 +882,17 @@ class AuthRepository(
             return Result.failure(
                 IllegalArgumentException("Enter your name")
             )
+        }
+
+        val homeAddress = deliveryAddress.copy(
+            label = "Home",
+            recipientName = cleanName,
+            isDefault = true,
+        )
+        if (homeAddress.city.isBlank() || homeAddress.state.isBlank() || homeAddress.area.isBlank() ||
+            !Validators.isAddress(homeAddress.formattedAddress)
+        ) {
+            return Result.failure(IllegalArgumentException("Enter your city, area, and complete delivery address"))
         }
 
         if (cleanEmail.isNotEmpty() && !Validators.isEmail(cleanEmail)) {
@@ -921,8 +934,9 @@ class AuthRepository(
                 cleanName,
                 cleanEmail,
                 phone,
-                "",
-                UserRole.CUSTOMER
+                homeAddress.formattedAddress,
+                UserRole.CUSTOMER,
+                listOf(homeAddress),
             )
 
             store.saveUsers(users + user)
@@ -943,8 +957,9 @@ class AuthRepository(
             cleanName,
             cleanEmail,
             phone,
-            "",
-            UserRole.CUSTOMER
+            homeAddress.formattedAddress,
+            UserRole.CUSTOMER,
+            listOf(homeAddress),
         )
 
         return try {
@@ -1039,6 +1054,49 @@ class AuthRepository(
             }
 
             store.saveUsers(others + updated)
+            refreshLocalUsers()
+        }
+
+        publish(updated)
+        return Result.success(updated)
+    }
+
+    suspend fun saveDeliveryAddresses(
+        addresses: List<DeliveryAddress>
+    ): Result<UserProfile> {
+        val current = current()
+            ?: return Result.failure(IllegalArgumentException("Sign in required"))
+        if (current.role != UserRole.CUSTOMER) {
+            return Result.failure(IllegalArgumentException("Only customer accounts can save delivery addresses"))
+        }
+
+        val defaultId = addresses.firstOrNull { it.isDefault }?.id ?: addresses.firstOrNull()?.id
+        val normalized = addresses.map { it.copy(isDefault = it.id == defaultId) }
+        val defaultAddress = normalized.firstOrNull { it.isDefault }
+        val updated = current.copy(
+            address = defaultAddress?.formattedAddress.orEmpty(),
+            savedAddresses = normalized,
+        )
+
+        if (FirebaseGate.ready) {
+            try {
+                firestore
+                    ?.collection("users")
+                    ?.document(current.id)
+                    ?.update(
+                        mapOf(
+                            "address" to updated.address,
+                            "savedAddresses" to normalized.map { it.toMap() },
+                        ),
+                    )
+                    ?.remote()
+            } catch (error: Exception) {
+                return Result.failure(
+                    IllegalStateException(describe(error, "Could not save this delivery address"))
+                )
+            }
+        } else {
+            store.saveUsers(store.users().map { if (it.id == current.id) updated else it })
             refreshLocalUsers()
         }
 

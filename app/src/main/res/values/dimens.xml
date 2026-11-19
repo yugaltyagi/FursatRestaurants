@@ -9,4 +9,6 @@
     <dimen name="radius_image">14dp</dimen>
     <dimen name="food_image">96dp</dimen>
     <dimen name="hero_image">260dp</dimen>
+    <dimen name="address_card_stroke">1dp</dimen>
+    <dimen name="address_card_selected_stroke">2dp</dimen>
 </resources>
