@@ -17,6 +17,8 @@ import androidx.navigation.fragment.findNavController
 import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.R
 import com.example.fursatrestaurants.data.model.FoodItem
+import com.example.fursatrestaurants.data.model.Branch
+import com.example.fursatrestaurants.data.model.PriceOption
 import com.example.fursatrestaurants.databinding.FragmentAdminFoodEditBinding
 import com.example.fursatrestaurants.ui.common.Args
 import com.example.fursatrestaurants.ui.common.back
@@ -25,6 +27,7 @@ import com.example.fursatrestaurants.ui.common.confirm
 import com.example.fursatrestaurants.ui.common.loadFood
 import com.example.fursatrestaurants.ui.common.snack
 import com.example.fursatrestaurants.util.Validators
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -48,15 +51,35 @@ class AdminFoodEditFragment : Fragment(R.layout.fragment_admin_food_edit) {
         binding.deleteButton.isVisible = editing
         binding.photoButton.setOnClickListener { picker.launch("image/*") }
         val existing = viewModel.existing
+        var availableBranches = emptyList<Branch>()
+        val selectedBranchIds = (existing?.branchIds?.takeIf { it.isNotEmpty() } ?: listOf(Branch.DEFAULT_ID)).toMutableSet()
+        fun updateBranchLabel() {
+            val names = availableBranches.filter { it.id in selectedBranchIds }.map { it.name }
+            binding.branchButton.text = if (names.isEmpty()) "Choose at least one branch" else "Available at: ${names.joinToString(", ")}"
+        }
+        binding.branchButton.setOnClickListener {
+            val options = availableBranches
+            if (options.isEmpty()) return@setOnClickListener
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Choose branches for this dish")
+                .setMultiChoiceItems(options.map { it.name }.toTypedArray(), BooleanArray(options.size) { options[it].id in selectedBranchIds }) { _, which, checked ->
+                    if (checked) selectedBranchIds.add(options[which].id) else selectedBranchIds.remove(options[which].id)
+                    updateBranchLabel()
+                }
+                .setPositiveButton("Done", null)
+                .show()
+        }
         if (existing != null && binding.nameInput.text.isNullOrBlank()) {
             binding.nameInput.setText(existing.name)
             binding.descriptionInput.setText(existing.description)
-            val price = existing.price
+            val price = existing.priceOptions.firstOrNull()?.price ?: existing.price
             binding.priceInput.setText(if (price % 1.0 == 0.0) price.toLong().toString() else price.toString())
-            binding.imageInput.setText(existing.imageUrl)
+            binding.priceOptionsInput.setText(existing.priceOptions.joinToString("\n") { "${it.label}: ${it.price.toInt()}" })
+            binding.cookTimeInput.setText(existing.cookTimeMinutes.toString())
+            binding.vegetarianSwitch.isChecked = existing.isVegetarian
             binding.availableSwitch.isChecked = existing.isAvailable
         }
-        binding.saveButton.setOnClickListener { save(binding) }
+        binding.saveButton.setOnClickListener { save(binding, selectedBranchIds) }
         binding.deleteButton.setOnClickListener {
             val name = binding.nameInput.text?.toString().orEmpty().ifBlank { "This dish" }
             confirm(getString(R.string.delete_food_title), getString(R.string.delete_food_message, name), getString(R.string.delete)) {
@@ -77,6 +100,12 @@ class AdminFoodEditFragment : Fragment(R.layout.fragment_admin_food_edit) {
                 }
             }
             launch {
+                viewModel.branches.collect { branches ->
+                    availableBranches = branches.filter { it.isActive }
+                    updateBranchLabel()
+                }
+            }
+            launch {
                 viewModel.preview.collect { url ->
                     if (url.isNotBlank()) binding.preview.loadFood(url)
                 }
@@ -93,24 +122,46 @@ class AdminFoodEditFragment : Fragment(R.layout.fragment_admin_food_edit) {
         }
     }
 
-    private fun save(binding: FragmentAdminFoodEditBinding) {
+    private fun save(binding: FragmentAdminFoodEditBinding, selectedBranchIds: Set<String>) {
         val name = binding.nameInput.text?.toString().orEmpty()
         val description = binding.descriptionInput.text?.toString().orEmpty()
         val price = binding.priceInput.text?.toString()?.toDoubleOrNull()
+        val optionText = binding.priceOptionsInput.text?.toString().orEmpty()
+        val priceOptions = runCatching {
+            optionText.lineSequence().map(String::trim).filter(String::isNotBlank).map { line ->
+                val parts = line.split(Regex("[:=]"), limit = 2)
+                require(parts.size == 2 && parts[0].isNotBlank())
+                val amount = parts[1].trim().toDoubleOrNull()
+                require(amount != null && amount > 0)
+                PriceOption(parts[0].trim().lowercase().replace(Regex("[^a-z0-9]+"), "_"), parts[0].trim(), amount)
+            }.toList()
+        }
+        val parsedPriceOptions = priceOptions.getOrNull().orEmpty()
+        val cookTime = binding.cookTimeInput.text?.toString()?.toIntOrNull()
         val categoryName = binding.categoryInput.text?.toString().orEmpty()
         binding.nameLayout.error = if (Validators.isName(name)) null else getString(R.string.error_name)
         binding.descriptionLayout.error = if (description.trim().length >= 4) null else getString(R.string.error_required)
         binding.priceLayout.error = if (price != null && price > 0) null else getString(R.string.error_price)
+        binding.priceOptionsLayout.error = when {
+            priceOptions.isFailure -> "Use one option per line, for example: Half: 120"
+            parsedPriceOptions.isNotEmpty() && parsedPriceOptions.size < 2 -> "Enter at least two serving options"
+            parsedPriceOptions.map { it.id }.distinct().size != parsedPriceOptions.size -> "Serving option names must be unique"
+            else -> null
+        }
+        binding.cookTimeLayout.error = if (cookTime != null && cookTime in 1..240) null else "Enter a time from 1 to 240 minutes"
         binding.categoryLayout.error = if (categoryName.isBlank()) getString(R.string.error_required) else null
-        if (listOf(binding.nameLayout, binding.descriptionLayout, binding.priceLayout, binding.categoryLayout).any { it.error != null }) return
+        if (listOf(binding.nameLayout, binding.descriptionLayout, binding.priceLayout, binding.priceOptionsLayout, binding.cookTimeLayout, binding.categoryLayout).any { it.error != null }) return
         binding.saveButton.isEnabled = false
         viewModel.save(
             name = name,
             description = description,
             price = price ?: 0.0,
             categoryName = categoryName,
-            imageUrl = binding.imageInput.text?.toString().orEmpty(),
             available = binding.availableSwitch.isChecked,
+            vegetarian = binding.vegetarianSwitch.isChecked,
+            cookTimeMinutes = cookTime ?: 20,
+            branchIds = selectedBranchIds.toList(),
+            priceOptions = parsedPriceOptions,
         )
     }
 }
@@ -124,6 +175,7 @@ class AdminFoodEditViewModel(app: Application, private val foodId: String) : And
     private val container = (app as FursatApp).container
     val existing = container.menu.food(foodId)
     val categories = container.menu.categories
+    val branches = container.branches.branches
     private var pendingUri: Uri? = null
     private val _preview = MutableStateFlow(existing?.imageUrl.orEmpty())
     val preview = _preview.asStateFlow()
@@ -135,7 +187,7 @@ class AdminFoodEditViewModel(app: Application, private val foodId: String) : And
         _preview.value = uri.toString()
     }
 
-    fun save(name: String, description: String, price: Double, categoryName: String, imageUrl: String, available: Boolean) {
+    fun save(name: String, description: String, price: Double, categoryName: String, available: Boolean, vegetarian: Boolean, cookTimeMinutes: Int, branchIds: List<String>, priceOptions: List<PriceOption>) {
         viewModelScope.launch {
             val category = categories.value.find { it.name.equals(categoryName, true) }
             if (category == null) {
@@ -153,13 +205,17 @@ class AdminFoodEditViewModel(app: Application, private val foodId: String) : And
                 id = current?.id ?: "food_${UUID.randomUUID().toString().take(8)}",
                 name = name.trim(),
                 description = description.trim(),
-                price = price,
+                price = priceOptions.firstOrNull()?.price ?: price,
                 rating = current?.rating ?: 0.0,
                 ratingCount = current?.ratingCount ?: 0,
                 categoryId = category.id,
-                imageUrl = stored ?: imageUrl.trim().ifBlank { current?.imageUrl.orEmpty() },
+                imageUrl = stored ?: current?.imageUrl.orEmpty(),
                 addons = current?.addons.orEmpty(),
                 isAvailable = available,
+                cookTimeMinutes = cookTimeMinutes,
+                branchIds = branchIds.ifEmpty { listOf(Branch.DEFAULT_ID) },
+                priceOptions = priceOptions,
+                isVegetarian = vegetarian,
             )
             val result = container.menu.saveFood(food)
             result.onSuccess { _events.emit(EditEvent.Done) }

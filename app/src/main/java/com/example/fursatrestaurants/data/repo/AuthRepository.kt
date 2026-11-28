@@ -1242,6 +1242,25 @@ class AuthRepository(
         return Result.success(Unit)
     }
 
+    suspend fun assignStaffBranch(userId: String, branchId: String): Result<Unit> {
+        if (current()?.role != UserRole.ADMIN) return Result.failure(IllegalArgumentException("Admin access required"))
+        if (branchId.isBlank()) return Result.failure(IllegalArgumentException("Choose a branch"))
+        return try {
+            if (FirebaseGate.ready) {
+                firestore?.collection("users")?.document(userId)?.update("branchId", branchId)?.remote()
+                _users.value = _users.value.map { if (it.id == userId) it.copy(branchId = branchId) else it }
+            } else {
+                val users = store.users()
+                if (users.none { it.id == userId }) return Result.failure(IllegalArgumentException("Account not found"))
+                store.saveUsers(users.map { if (it.id == userId) it.copy(branchId = branchId) else it })
+                refreshLocalUsers()
+            }
+            Result.success(Unit)
+        } catch (error: Exception) {
+            Result.failure(IllegalStateException(describe(error, "Could not assign this staff member")))
+        }
+    }
+
     private fun verifyLocalOtp(
         phone: String,
         code: String

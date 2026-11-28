@@ -1,5 +1,6 @@
 <resources>
-    <string name="app_name">Fursat Restaurants</string>
+    <string name="app_name">Fursat</string>
+    <string name="app_version">Version %1$s</string>
     <string name="tagline">Good food, unhurried.</string>
     <string name="welcome_back">Welcome back</string>
     <string name="login_subtitle">Customers use mobile OTP. Staff and admins use email and password.</string>
@@ -7,8 +8,8 @@
     <string name="staff_admin_login">Staff/Admin? Sign in with email and password</string>
     <string name="staff_notifications_needed">Allow notifications so this device can alert you about new orders.</string>
     <string name="staff_notifications_setup_failed">Could not register this device for order alerts. Check internet and sign in again.</string>
-    <string name="new_order_alert_channel">Staff new orders</string>
-    <string name="new_order_alert_channel_description">Urgent alerts for new customer orders.</string>
+    <string name="new_order_alert_channel">Incoming orders</string>
+    <string name="new_order_alert_channel_description">Loud alarm and vibration for new customer orders.</string>
     <string name="new_order_alert_title">New customer order</string>
     <string name="new_order_alert_body">Open Fursat Restaurants to view the waiting order.</string>
     <string name="new_order_alert_order">Order %1$s is waiting in the kitchen.</string>
@@ -17,6 +18,11 @@
     <string name="reject_order_title">Reject this order?</string>
     <string name="reject_order_confirmation">The customer will see that the restaurant rejected this order.</string>
     <string name="order_rejected_customer">This order was rejected by the restaurant.</string>
+    <string name="rejection_reason_other">Other</string>
+    <string name="rejection_reason_other_hint">Tell the customer why the order was rejected</string>
+    <string name="choose_rejection_reason_error">Select a rejection reason.</string>
+    <string name="rejection_reason_required">Enter the reason for rejecting this order.</string>
+    <string name="order_rejected_reason_customer">This order was rejected by the restaurant.\nReason: %1$s</string>
     <string name="customer_signup_phone">New customer? Create account with mobile OTP</string>
     <string name="email_or_phone">Email or phone</string>
     <string name="password">Password</string>
@@ -90,7 +96,7 @@
     <string name="set_default_address">Set as default delivery address</string>
     <string name="address_required">Add or select a delivery address to continue.</string>
     <string name="address_saved">Delivery address saved.</string>
-    <string name="local_delivery_note">Fursat Restaurants\nYour saved address and map pin are shared with restaurant staff for this order.</string>
+    <string name="local_delivery_note">Fursat Restaurants\nDelivery is available within 5 km of our New Ashok Nagar kitchen. A saved map pin is required to check distance and prepare your delivery estimate.</string>
     <string name="use_current_location">Use current location</string>
     <string name="location_optional_explanation">Optional: attach your current map pin to this saved address to help staff find the delivery point. Your saved street address is still required.</string>
     <string name="location_permission_needed">Allow location access to attach a map pin to this saved address. You can still place the order using its street address.</string>
@@ -114,6 +120,9 @@
     <string name="track_order">Track order</string>
     <string name="back_home">Back to menu</string>
     <string name="current_status">Current status</string>
+    <string name="customer_order_channel">Order updates</string>
+    <string name="customer_order_update_title">Your Fursat order has an update</string>
+    <string name="customer_order_update_body">Order %1$s is now %2$s.</string>
     <string name="orders_title">Orders</string>
     <string name="queue">Kitchen queue</string>
     <string name="completed">Completed</string>
@@ -135,6 +144,30 @@
     <string name="logout_message">You can sign in again with the same account.</string>
     <string name="your_orders">Your orders</string>
     <string name="need_help">Need help?</string>
+    <string name="help_support_title">Help &amp; support</string>
+    <string name="help_support_heading">How can we help?</string>
+    <string name="help_support_subtitle">Find quick answers about your Fursat order.</string>
+    <string name="help_quick_actions">Quick help</string>
+    <string name="help_my_orders">My orders</string>
+    <string name="help_address_book">Address book</string>
+    <string name="help_faq_heading">Frequently asked questions</string>
+    <string name="help_search_hint">Search help topics</string>
+    <string name="help_no_results">No matching help topics. Try another search.</string>
+    <string name="expand_answer">Show answer</string>
+    <string name="collapse_answer">Hide answer</string>
+    <string name="help_faq_order_q">How can I track my order?</string>
+    <string name="help_faq_order_a">Open My orders from your Profile, choose the order, and view its current status and estimated arrival time.</string>
+    <string name="help_faq_rejected_q">Why was my order rejected?</string>
+    <string name="help_faq_rejected_a">Open the rejected order in My orders. The restaurant’s rejection reason is shown in the order details.</string>
+    <string name="help_faq_address_q">How do I add or change a delivery address?</string>
+    <string name="help_faq_address_a">Open Address book from your Profile to add, edit, or choose a saved address. Select the correct map pin before placing an order.</string>
+    <string name="help_faq_delivery_q">Why is delivery unavailable at my address?</string>
+    <string name="help_faq_delivery_a">Delivery is checked against the nearest active Fursat outlet. The saved address needs a map pin and must be inside that outlet’s delivery radius.</string>
+    <string name="help_faq_payment_q">Which payment method can I use?</string>
+    <string name="help_faq_payment_a">Pay on Delivery is available. Cashfree online payment is in sandbox testing and cannot charge real payments yet.</string>
+    <string name="help_faq_cancel_q">Can I change or cancel an order after placing it?</string>
+    <string name="help_faq_cancel_a">The app does not currently provide a self-service change or cancel option after an order is placed. Please open the order details and contact the restaurant directly.</string>
+    <string name="help_footer">Still need help? Open the relevant order or saved address above so you have its details ready when contacting Fursat.</string>
     <string name="appearance_light">Appearance · Light</string>
     <string name="your_information">Your information</string>
     <string name="address_book">Address book</string>
@@ -173,9 +206,9 @@
     <string name="share_app">Share the app</string>
     <string name="about_us">About us</string>
     <string name="account_privacy">Account privacy</string>
-    <string name="notification_preferences">Notification preferences</string>
+    <string name="notification_preferences">Order notifications</string>
     <string name="app_brand_footer">Fursat Restaurants</string>
-    <string name="payment_settings_body">Pay on Delivery is currently the available payment method. More payment options may be added later.</string>
+    <string name="payment_settings_body">Pay on Delivery is available. Cashfree online payment is in sandbox testing and cannot charge real payments yet.</string>
     <string name="about_us_body">Fursat Restaurants makes it easy to explore the menu, place an order, and follow its progress.</string>
     <string name="privacy_body">Your profile and delivery details are used to manage your account and fulfill your orders. You can review or update saved addresses in Address book.</string>
     <string name="help_body">For order updates, open Your orders and select an order to view its progress.</string>
@@ -201,12 +234,19 @@
     <string name="manage_staff">Staff</string>
     <string name="manage_payments">Payments</string>
     <string name="manage_feedback">Feedback</string>
+    <string name="branch_order_intake">Branch order status</string>
+    <string name="branch_order_intake_subtitle">Turn order acceptance on or off for each outlet.</string>
+    <string name="branch_status_accepting">Accepting orders</string>
+    <string name="branch_status_paused">Orders paused</string>
+    <string name="branch_toggle_off">Off</string>
+    <string name="branch_toggle_on">On</string>
+    <string name="branch_now_accepting">%1$s is now accepting orders.</string>
+    <string name="branch_now_paused">%1$s is paused and will not receive new orders.</string>
     <string name="add_food">Add food</string>
     <string name="edit_food">Edit food</string>
     <string name="description">Description</string>
     <string name="price">Price</string>
     <string name="category">Category</string>
-    <string name="image_url">Image URL</string>
     <string name="choose_photo">Choose photo</string>
     <string name="available">Available on the menu</string>
     <string name="delete">Delete</string>
@@ -224,8 +264,6 @@
     <string name="no_feedback">No ratings yet</string>
     <string name="no_payments">No payments yet</string>
     <string name="add_staff">Add staff</string>
-    <string name="make_staff">Make staff</string>
-    <string name="make_customer">Make customer</string>
     <string name="change_status">Change status</string>
     <string name="status_updated">Status updated</string>
     <string name="address">Address</string>
@@ -285,6 +323,16 @@
     <string name="error_mobile">Enter a valid 10-digit mobile number</string>
     <string name="error_otp">Enter the 6-digit code</string>
     <string name="search_menu">Search dishes</string>
+    <string name="delivering_to">NEAREST OUTLET</string>
+    <string name="add_delivery_address_short">Add a delivery address</string>
+    <string name="home_prompt">What are you craving today?</string>
+    <string name="home_hero_title">Fresh from our kitchen</string>
+    <string name="home_hero_body">Good food, made for sharing.</string>
+    <string name="home_hero_eyebrow">FROM THE FURSAT KITCHEN</string>
+    <string name="explore_menu">Explore the menu  →</string>
+    <string name="recommended_for_you">Recommended for you</string>
+    <string name="cd_location">Delivery location</string>
+    <string name="cd_open">Open</string>
     <string name="no_search_results">No dishes match your search</string>
     <string name="unavailable">Currently unavailable</string>
     <string name="order_not_found">That order could not be found</string>
@@ -292,4 +340,12 @@
     <string name="staff_email_or_phone">Email or phone</string>
     <string name="max_quantity">You can add up to %1$d of one item</string>
     <string name="not_allowed">That screen is not available for your account</string>
+    <string-array name="order_rejection_reasons">
+        <item>Item is unavailable</item>
+        <item>Kitchen is at full capacity</item>
+        <item>Restaurant is temporarily closed</item>
+        <item>Delivery location is outside our service area</item>
+        <item>Unable to contact the customer</item>
+        <item>@string/rejection_reason_other</item>
+    </string-array>
 </resources>

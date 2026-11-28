@@ -33,10 +33,12 @@
             android:textColor="@color/ink" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/roleButton"
+            android:id="@+id/branchButton"
             style="@style/Widget.Fursat.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp" />
+            android:layout_marginTop="2dp"
+            android:text="Assign branch"
+            android:visibility="gone" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

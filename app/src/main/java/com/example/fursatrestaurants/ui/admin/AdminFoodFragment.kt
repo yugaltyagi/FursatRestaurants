@@ -41,7 +41,7 @@ class AdminFoodFragment : Fragment(R.layout.fragment_admin_list) {
         binding.primaryButton.isVisible = true
         binding.primaryButton.text = getString(R.string.add_food)
         binding.secondaryButton.isVisible = true
-        binding.secondaryButton.text = getString(R.string.load_sample_menu)
+        binding.secondaryButton.text = "Add food photos"
         binding.emptyText.text = getString(R.string.menu_empty)
         val adapter = AdminFoodAdapter { food ->
             findNavController().navigate(R.id.adminFoodEditFragment, bundleOf(Args.FOOD_ID to food.id))
@@ -52,8 +52,8 @@ class AdminFoodFragment : Fragment(R.layout.fragment_admin_list) {
             findNavController().navigate(R.id.adminFoodEditFragment, bundleOf(Args.FOOD_ID to ""))
         }
         binding.secondaryButton.setOnClickListener {
-            confirm(getString(R.string.load_sample_menu), "Replace the current menu with the sample dishes?", getString(R.string.load_sample_menu)) {
-                viewModel.publishSample()
+            confirm("Add food photos", "This adds optimized food photos to the current outlet menu. Prices and availability will not change.", "Add photos") {
+                viewModel.addOutletMenuPhotos()
             }
         }
         collectStarted {
@@ -74,10 +74,11 @@ class AdminFoodViewModel(app: Application) : AndroidViewModel(app) {
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val messages = _messages.asSharedFlow()
 
-    fun publishSample() {
+    fun addOutletMenuPhotos() {
         viewModelScope.launch {
-            val result = menu.publishSample()
-            result.onFailure { _messages.emit(it.message ?: "Could not publish the sample menu") }
+            val result = menu.addOutletMenuPhotos()
+            result.onSuccess { count -> _messages.emit("Added optimized photos to $count dishes.") }
+                .onFailure { _messages.emit(it.message ?: "Could not add menu photos") }
         }
     }
 }

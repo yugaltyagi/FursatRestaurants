@@ -30,6 +30,8 @@ class StaffOrdersFragment : Fragment(R.layout.fragment_staff_orders) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentStaffOrdersBinding.bind(view)
+        binding.inventoryButton.setOnClickListener { findNavController().navigate(R.id.inventoryFragment) }
+        if (!viewModel.hasBranch) binding.emptyText.text = "Ask an admin to assign your account to a branch to see its orders."
         binding.toolbar.setOnMenuItemClickListener {
             if (it.itemId == R.id.action_logout) {
                 confirm(getString(R.string.logout_title), getString(R.string.logout_message), getString(R.string.logout)) {
@@ -56,11 +58,19 @@ class StaffOrdersFragment : Fragment(R.layout.fragment_staff_orders) {
 }
 
 class StaffOrdersViewModel(app: Application) : AndroidViewModel(app) {
-    private val orders = (app as FursatApp).container.orders.orders
+    private val container = (app as FursatApp).container
+    private val orders = container.orders.orders
+    private val branchId = container.auth.current()?.branchId
+    val hasBranch: Boolean get() = branchId != null
     val rows = orders.map { list ->
-        val queue = list.filterNot { it.status.isTerminal }
-        val done = list.filter { it.status == OrderStatus.DELIVERED }
-        val rejected = list.filter { it.status == OrderStatus.REJECTED }
+        val branchOrders = list.filter { it.branchId == branchId }
+        val queue = branchOrders.filter {
+            val paymentReady = it.paymentMethod == com.example.fursatrestaurants.data.model.Order.PAY_ON_DELIVERY ||
+                it.paymentStatus == com.example.fursatrestaurants.data.model.Order.PAYMENT_PAID
+            paymentReady && it.status != OrderStatus.PAYMENT_PENDING && !it.status.isTerminal
+        }
+        val done = branchOrders.filter { it.status == OrderStatus.DELIVERED }
+        val rejected = branchOrders.filter { it.status == OrderStatus.REJECTED }
         buildList {
             if (queue.isNotEmpty()) {
                 add(OrderListItem.Header("Kitchen queue"))

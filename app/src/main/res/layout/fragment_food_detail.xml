@@ -73,6 +73,16 @@
                     android:layout_marginTop="12dp"
                     android:lineSpacingExtra="3dp" />
 
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/priceOptionGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone"
+                    app:selectionRequired="true"
+                    app:singleSelection="true" />
+
                 <TextView
                     android:id="@+id/customizeTitle"
                     style="@style/TextAppearance.Fursat.Section"
@@ -103,8 +113,8 @@
 
                     <ImageButton
                         android:id="@+id/decreaseButton"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:background="@drawable/bg_circle_white"
                         android:contentDescription="@string/cd_decrease"
                         android:src="@drawable/ic_minus" />
@@ -121,8 +131,8 @@
 
                     <ImageButton
                         android:id="@+id/increaseButton"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:background="@drawable/bg_circle_white"
                         android:contentDescription="@string/cd_increase"
                         android:src="@drawable/ic_plus" />
@@ -133,8 +143,8 @@
 
     <ImageButton
         android:id="@+id/backButton"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_margin="16dp"
         android:background="@drawable/bg_circle_white"
         android:contentDescription="@string/cd_back"

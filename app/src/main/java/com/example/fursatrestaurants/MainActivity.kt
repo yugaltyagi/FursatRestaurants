@@ -1,6 +1,7 @@
 package com.example.fursatrestaurants
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -9,6 +10,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -23,24 +26,29 @@ import androidx.navigation.fragment.NavHostFragment
 import com.example.fursatrestaurants.data.model.Session
 import com.example.fursatrestaurants.data.model.UserRole
 import com.example.fursatrestaurants.databinding.ActivityMainBinding
-import com.example.fursatrestaurants.notifications.StaffPushRegistration
+import com.example.fursatrestaurants.notifications.OrderAlertPushRegistration
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var navController: NavController
     private var syncingNav = false
-    private var registeredPushUid: String? = null
-    private var registeringPushUid: String? = null
+    private var registeredOrderAlertsUid: String? = null
+    private var registeringOrderAlertsUid: String? = null
+    private var registeredCustomerOrdersUid: String? = null
+    private var registeringCustomerOrdersUid: String? = null
+    private var customerOrderNotificationsDisabledUid: String? = null
     private var permissionRequestedUid: String? = null
+    private var systemBarInsets: Insets = Insets.NONE
+    private var imeBottomInset: Int = 0
     private val container get() = (application as FursatApp).container
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         val user = container.auth.current()
-        if (granted && user?.role == UserRole.STAFF) {
-            registerStaffPush(user.id)
-        } else if (user?.role == UserRole.STAFF) {
+        if (granted && user != null && user.role in ORDER_ALERT_ROLES) {
+            registerOrderAlertDevice(user.id)
+        } else if (user != null && user.role in ORDER_ALERT_ROLES) {
             Toast.makeText(this, R.string.staff_notifications_needed, Toast.LENGTH_LONG).show()
         }
     }
@@ -55,13 +63,15 @@ class MainActivity : AppCompatActivity() {
         insetsController.isAppearanceLightNavigationBars = true
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            binding.navHost.updatePadding(top = bars.top)
-            binding.bottomNav.updatePadding(bottom = bars.bottom)
+            val safeTypes = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            systemBarInsets = insets.getInsets(safeTypes)
+            imeBottomInset = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            applyWindowInsets()
             insets
         }
 
         navController = (supportFragmentManager.findFragmentById(R.id.navHost) as NavHostFragment).navController
+        if (intent?.action == Intent.ACTION_VIEW) navController.handleDeepLink(intent)
 
         binding.bottomNav.setOnItemSelectedListener { item ->
             if (syncingNav) return@setOnItemSelectedListener true
@@ -78,7 +88,21 @@ class MainActivity : AppCompatActivity() {
         }
         navController.addOnDestinationChangedListener { _, destination, _ ->
             val showNav = destination.id in CUSTOMER_TABS
-            binding.bottomNav.isVisible = showNav
+            val wasNavVisible = binding.bottomNav.isVisible
+            if (showNav && !wasNavVisible) {
+                binding.bottomNav.alpha = 0f
+                binding.bottomNav.translationY = 12f
+                binding.bottomNav.isVisible = true
+                binding.bottomNav.animate().alpha(1f).translationY(0f).setDuration(180L).start()
+            } else if (!showNav) {
+                binding.bottomNav.animate().cancel()
+                binding.bottomNav.isVisible = false
+            }
+            applyWindowInsets()
+            binding.navHost.animate().cancel()
+            binding.navHost.alpha = 0f
+            binding.navHost.translationY = 8f
+            binding.navHost.animate().alpha(1f).translationY(0f).setDuration(200L).start()
             if (showNav && binding.bottomNav.selectedItemId != destination.id) {
                 syncingNav = true
                 binding.bottomNav.selectedItemId = destination.id
@@ -102,12 +126,27 @@ class MainActivity : AppCompatActivity() {
                     container.auth.session.collect { session ->
                         enforceAccess()
                         val user = (session as? Session.Ready)?.user
-                        if (user?.role == UserRole.STAFF) {
-                            prepareStaffNotifications(user.id)
-                        } else {
-                            registeredPushUid = null
-                            registeringPushUid = null
-                            permissionRequestedUid = null
+                        when {
+                            user?.role == UserRole.CUSTOMER -> {
+                                prepareCustomerOrderNotifications(user.id)
+                                registeredOrderAlertsUid = null
+                                registeringOrderAlertsUid = null
+                                permissionRequestedUid = null
+                            }
+                            user != null && user.role in ORDER_ALERT_ROLES -> {
+                                prepareOrderAlertNotifications(user.id)
+                                registeredCustomerOrdersUid = null
+                                registeringCustomerOrdersUid = null
+                                customerOrderNotificationsDisabledUid = null
+                            }
+                            else -> {
+                                registeredCustomerOrdersUid = null
+                                registeringCustomerOrdersUid = null
+                                customerOrderNotificationsDisabledUid = null
+                                registeredOrderAlertsUid = null
+                                registeringOrderAlertsUid = null
+                                permissionRequestedUid = null
+                            }
                         }
                     }
                 }
@@ -115,7 +154,34 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun prepareStaffNotifications(uid: String) {
+    /** Keeps fragment actions clear of gesture bars, three-button navigation and display cutouts. */
+    private fun applyWindowInsets() {
+        if (!::binding.isInitialized) return
+        binding.root.updatePadding(left = systemBarInsets.left, right = systemBarInsets.right)
+        val bottomNavVisible = binding.bottomNav.isVisible
+        binding.navHost.updatePadding(
+            top = systemBarInsets.top,
+            bottom = if (bottomNavVisible) 0 else maxOf(systemBarInsets.bottom, imeBottomInset),
+        )
+        binding.bottomNav.updatePadding(bottom = if (bottomNavVisible) systemBarInsets.bottom else 0)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (::navController.isInitialized && intent.action == Intent.ACTION_VIEW) {
+            navController.handleDeepLink(intent)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        container.auth.current()
+            ?.takeIf { it.role == UserRole.CUSTOMER }
+            ?.let { prepareCustomerOrderNotifications(it.id) }
+    }
+
+    private fun prepareOrderAlertNotifications(uid: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -125,20 +191,46 @@ class MainActivity : AppCompatActivity() {
             }
             return
         }
-        registerStaffPush(uid)
+        registerOrderAlertDevice(uid)
     }
 
-    private fun registerStaffPush(uid: String) {
-        if (registeredPushUid == uid || registeringPushUid == uid) return
-        registeringPushUid = uid
+    private fun registerOrderAlertDevice(uid: String) {
+        if (registeredOrderAlertsUid == uid || registeringOrderAlertsUid == uid) return
+        registeringOrderAlertsUid = uid
         lifecycleScope.launch {
             try {
-                StaffPushRegistration.register(uid)
-                registeredPushUid = uid
+                OrderAlertPushRegistration.register(uid, UserRole.STAFF)
+                registeredOrderAlertsUid = uid
             } catch (_: Exception) {
                 Toast.makeText(this@MainActivity, R.string.staff_notifications_setup_failed, Toast.LENGTH_LONG).show()
             } finally {
-                if (registeringPushUid == uid) registeringPushUid = null
+                if (registeringOrderAlertsUid == uid) registeringOrderAlertsUid = null
+            }
+        }
+    }
+
+    private fun prepareCustomerOrderNotifications(uid: String) {
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            registeredCustomerOrdersUid = null
+            if (customerOrderNotificationsDisabledUid != uid) {
+                customerOrderNotificationsDisabledUid = uid
+                lifecycleScope.launch {
+                    runCatching { OrderAlertPushRegistration.unregisterCustomer(uid) }
+                }
+            }
+            return
+        }
+        customerOrderNotificationsDisabledUid = null
+        if (registeredCustomerOrdersUid == uid || registeringCustomerOrdersUid == uid) return
+        registeringCustomerOrdersUid = uid
+        lifecycleScope.launch {
+            try {
+                OrderAlertPushRegistration.register(uid, UserRole.CUSTOMER)
+                registeredCustomerOrdersUid = uid
+            } catch (_: Exception) {
+                // Status notifications remain optional; the customer can still track orders in the app.
+            } finally {
+                if (registeringCustomerOrdersUid == uid) registeringCustomerOrdersUid = null
             }
         }
     }
@@ -164,9 +256,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
-        val CUSTOMER_TABS = setOf(R.id.homeFragment, R.id.ordersFragment, R.id.cartFragment, R.id.profileFragment)
+        val CUSTOMER_TABS = setOf(R.id.homeFragment, R.id.cartFragment, R.id.profileFragment)
+        val ORDER_ALERT_ROLES = setOf(UserRole.STAFF, UserRole.ADMIN)
         val AUTH_SCREENS = setOf(R.id.splashFragment, R.id.loginFragment, R.id.signupFragment, R.id.otpFragment)
-        val STAFF_SCREENS = setOf(R.id.staffOrdersFragment, R.id.staffDetailFragment)
+        val STAFF_SCREENS = setOf(R.id.staffOrdersFragment, R.id.staffDetailFragment, R.id.inventoryFragment)
         val ADMIN_SCREENS = setOf(
             R.id.adminHomeFragment,
             R.id.adminFoodFragment,
@@ -177,6 +270,8 @@ class MainActivity : AppCompatActivity() {
             R.id.adminStaffFragment,
             R.id.adminPaymentsFragment,
             R.id.adminFeedbackFragment,
+            R.id.adminBranchesFragment,
+            R.id.inventoryFragment,
         )
     }
 }

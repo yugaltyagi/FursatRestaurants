@@ -198,19 +198,8 @@ class AdminFlowTest {
             seeText("Staff access updated")
             waitFor(allOf(withId(R.id.name), withText("Ravi Cook")))
 
-            tap(allOf(withId(R.id.roleButton), hasSibling(withText("Ravi Cook"))))
-            confirmDialog()
-            seeText("Role updated")
-            waitGone(allOf(withId(R.id.name), withText("Ravi Cook")))
             pressBack()
-            count(R.id.countCustomers, "2")
-            count(R.id.countStaff, "1")
-
-            tap(withId(R.id.tileCustomers))
-            tap(allOf(withId(R.id.roleButton), hasSibling(withText("Ravi Cook"))))
-            confirmDialog()
-            seeText("Role updated")
-            pressBack()
+            count(R.id.countCustomers, "1")
             count(R.id.countStaff, "2")
             logoutFromToolbar()
 

@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import com.example.fursatrestaurants.TestUi.launch
 import com.example.fursatrestaurants.TestUi.loginCustomer
+import com.example.fursatrestaurants.TestUi.openOrdersFromProfile
 import com.example.fursatrestaurants.TestUi.loginStaff
 import com.example.fursatrestaurants.TestUi.logoutCustomer
 import com.example.fursatrestaurants.TestUi.logoutFromToolbar
@@ -73,7 +74,7 @@ class StaffFlowTest {
             logoutFromToolbar()
 
             loginCustomer()
-            tap(withId(R.id.ordersFragment))
+            openOrdersFromProfile()
             waitFor(withText("Previous orders"))
             tap(orderRow("FR9P3L7A"))
             waitFor(allOf(withId(R.id.status), withText("Delivered")))
@@ -107,7 +108,7 @@ class StaffFlowTest {
             logoutFromToolbar()
 
             loginCustomer()
-            tap(withId(R.id.ordersFragment))
+            openOrdersFromProfile()
             tap(orderRow(newId))
             waitFor(allOf(withId(R.id.status), withText("Preparing")))
         }

@@ -4,15 +4,15 @@
         <item name="colorOnPrimary">@color/white</item>
         <item name="colorPrimaryContainer">@color/orange_soft</item>
         <item name="colorOnPrimaryContainer">@color/orange_dark</item>
-        <item name="colorSecondary">@color/orange_dark</item>
-        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSecondary">@color/brand_gold</item>
+        <item name="colorOnSecondary">@color/ink</item>
         <item name="colorSurface">@color/cream</item>
         <item name="colorOnSurface">@color/ink</item>
         <item name="android:colorBackground">@color/cream</item>
         <item name="colorOnBackground">@color/ink</item>
         <item name="colorError">@color/danger</item>
         <item name="android:statusBarColor">@color/cream</item>
-        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:navigationBarColor">@color/cream</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowBackground">@color/cream</item>
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>

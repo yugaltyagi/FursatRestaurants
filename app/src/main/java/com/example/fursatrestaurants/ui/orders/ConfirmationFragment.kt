@@ -88,5 +88,6 @@ fun Fragment.leaveIfMissing(viewModel: OrderDetailViewModel) {
 
 fun Order.linesText(): String = items.joinToString("\n") { line ->
     val addons = if (line.addonSummary.isBlank()) "" else " (${line.addonSummary})"
-    "${line.quantity} × ${line.name}$addons"
+    val size = line.priceOptionLabel.takeIf(String::isNotBlank)?.let { " ($it)" }.orEmpty()
+    "${line.quantity} × ${line.name}$size$addons"
 }

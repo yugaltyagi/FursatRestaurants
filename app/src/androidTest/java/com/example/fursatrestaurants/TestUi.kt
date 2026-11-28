@@ -112,6 +112,11 @@ object TestUi {
         waitFor(withId(R.id.staffModeButton))
     }
 
+    fun openOrdersFromProfile() {
+        selectCustomerTab(R.id.profileFragment)
+        tap(withId(R.id.ordersCard))
+    }
+
     fun logoutFromToolbar() {
         tap(withId(R.id.action_logout))
         tapDialog("Logout")

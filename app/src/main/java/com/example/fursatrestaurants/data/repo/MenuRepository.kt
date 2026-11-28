@@ -1,6 +1,7 @@
 package com.example.fursatrestaurants.data.repo
 
 import com.example.fursatrestaurants.data.local.LocalStore
+import com.example.fursatrestaurants.data.local.OutletMenuCatalog
 import com.example.fursatrestaurants.data.local.SampleData
 import com.example.fursatrestaurants.data.local.toCategoryOrNull
 import com.example.fursatrestaurants.data.local.toFoodOrNull
@@ -160,6 +161,70 @@ class MenuRepository(
             Result.success(Unit)
         } catch (error: Exception) {
             Result.failure(IllegalStateException("Saved on this device, but publishing to the cloud failed."))
+        }
+    }
+
+    /** Publishes both outlet catalogs while keeping older food documents for order history. */
+    suspend fun publishOutletMenus(): Result<Int> {
+        if (auth.current()?.role != UserRole.ADMIN) return Result.failure(IllegalArgumentException("Not allowed"))
+        val catalogIds = OutletMenuCatalog.foods.map { it.id }.toSet()
+        return try {
+            val db = firestore
+            val oldDocs = db?.collection("foods")?.get()?.remote()?.documents.orEmpty()
+            val nextFoods = oldDocs.mapNotNull { it.toFoodOrNull() }
+                .filterNot { it.id in catalogIds }
+                .map { it.copy(isAvailable = false) } + OutletMenuCatalog.foods
+            val nextCategories = OutletMenuCatalog.categories
+            if (db != null) {
+                val staleCategories = db.collection("categories").get().remote().documents
+                    .filterNot { doc -> nextCategories.any { it.id == doc.id } }
+                val writes = oldDocs.size + OutletMenuCatalog.foods.size + nextCategories.size + staleCategories.size
+                require(writes <= 500) { "Menu is too large for one safe publish. Contact support." }
+                val batch = db.batch()
+                oldDocs.filterNot { it.id in catalogIds }.forEach { doc -> batch.update(doc.reference, "available", false) }
+                OutletMenuCatalog.categories.forEach { category -> batch.set(db.collection("categories").document(category.id), category.toMap()) }
+                staleCategories.forEach { batch.delete(it.reference) }
+                OutletMenuCatalog.foods.forEach { food -> batch.set(db.collection("foods").document(food.id), food.toMap()) }
+                batch.commit().remote()
+            }
+            _foods.value = nextFoods
+            _categories.value = nextCategories
+            store.saveFoods(nextFoods)
+            store.saveCategories(nextCategories)
+            _message.value = null
+            Result.success(OutletMenuCatalog.foods.size)
+        } catch (error: Exception) {
+            Result.failure(IllegalStateException(error.message ?: "Could not publish outlet menus"))
+        }
+    }
+
+    /** Adds optimized catalog photos to already-published menu documents without replacing prices or availability. */
+    suspend fun addOutletMenuPhotos(): Result<Int> {
+        if (auth.current()?.role != UserRole.ADMIN) return Result.failure(IllegalArgumentException("Not allowed"))
+        val imageById = OutletMenuCatalog.foods.associate { it.id to it.imageUrl }
+        return try {
+            val db = firestore
+            val docs = db?.collection("foods")?.get()?.remote()?.documents.orEmpty()
+            val photoDocs = docs.filter { it.id in imageById }
+            if (db != null && photoDocs.isEmpty()) {
+                return Result.failure(IllegalStateException("No published outlet menu dishes were found. Publish the outlet menus first."))
+            }
+            if (db == null && _foods.value.none { it.id in imageById }) {
+                return Result.failure(IllegalStateException("No published outlet menu dishes were found. Publish the outlet menus first."))
+            }
+            if (db != null) {
+                photoDocs.chunked(450).forEach { chunk ->
+                    val batch = db.batch()
+                    chunk.forEach { doc -> batch.update(doc.reference, "imageUrl", imageById.getValue(doc.id)) }
+                    batch.commit().remote()
+                }
+            }
+            val next = _foods.value.map { food -> imageById[food.id]?.let { image -> food.copy(imageUrl = image) } ?: food }
+            _foods.value = next
+            store.saveFoods(next)
+            Result.success(if (db == null) next.count { it.id in imageById } else photoDocs.size)
+        } catch (error: Exception) {
+            Result.failure(IllegalStateException(error.message ?: "Could not add menu photos"))
         }
     }
 

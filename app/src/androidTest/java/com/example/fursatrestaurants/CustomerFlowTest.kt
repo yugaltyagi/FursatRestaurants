@@ -18,6 +18,7 @@ import com.example.fursatrestaurants.data.local.DemoAccounts
 import com.example.fursatrestaurants.TestUi.launch
 import com.example.fursatrestaurants.TestUi.loginCustomer
 import com.example.fursatrestaurants.TestUi.logoutCustomer
+import com.example.fursatrestaurants.TestUi.openOrdersFromProfile
 import com.example.fursatrestaurants.TestUi.seeText
 import com.example.fursatrestaurants.TestUi.setRating
 import com.example.fursatrestaurants.TestUi.tap
@@ -116,7 +117,8 @@ class CustomerFlowTest {
             tap(withId(R.id.checkoutButton))
 
             waitFor(allOf(withId(R.id.addressText), withText(DemoAccounts.ADDRESS)))
-            waitPresent(allOf(withId(R.id.summaryText), withText("2 × Butter Chicken (Extra butter)")))
+            waitPresent(allOf(withId(R.id.itemName), withText("Butter Chicken")))
+            waitPresent(allOf(withId(R.id.itemAddons), withText("Extra butter")))
             waitPresent(allOf(withId(R.id.placeOrderButton), withText("Place order · ₹825.90")))
             tap(withId(R.id.placeOrderButton))
 
@@ -133,7 +135,7 @@ class CustomerFlowTest {
             pressBack()
 
             seeText("Hello, Aarav")
-            tap(withId(R.id.ordersFragment))
+            openOrdersFromProfile()
             waitFor(withText("Current"))
             waitFor(allOf(withId(R.id.items), withText("2 × Butter Chicken")))
             tap(withId(R.id.cartFragment))
@@ -201,7 +203,7 @@ class CustomerFlowTest {
     fun deliveredOrderCanBeRatedPrivatelyOnce() {
         launch().use {
             loginCustomer()
-            tap(withId(R.id.ordersFragment))
+            openOrdersFromProfile()
             waitFor(withText("Previous orders"))
             tap(withText("FR4K8M2Q"))
             waitFor(allOf(withId(R.id.status), withText("Delivered")))
@@ -220,7 +222,7 @@ class CustomerFlowTest {
     fun undeliveredOrderCannotBeRated() {
         launch().use {
             loginCustomer()
-            tap(withId(R.id.ordersFragment))
+            openOrdersFromProfile()
             tap(withText("FR9P3L7A"))
             waitFor(allOf(withId(R.id.status), withText("Preparing")))
             onView(withId(R.id.rateButton)).check(matches(not(isDisplayed())))
@@ -231,7 +233,7 @@ class CustomerFlowTest {
     fun ordersScreenSeparatesCurrentAndPrevious() {
         launch().use {
             loginCustomer()
-            tap(withId(R.id.ordersFragment))
+            openOrdersFromProfile()
             waitFor(withText("Current"))
             waitFor(withText("Previous orders"))
             waitFor(withText("FR9P3L7A"))
@@ -285,7 +287,7 @@ class CustomerFlowTest {
             seeText("Your cart is empty")
             pressBack()
             seeText("Hello, Aarav")
-            tap(withId(R.id.ordersFragment))
+            openOrdersFromProfile()
             tap(withText("FR9P3L7A"))
             waitFor(withId(R.id.steps))
             tap(allOf(isDescendantOfA(withId(R.id.toolbar)), withContentDescription("Back")))

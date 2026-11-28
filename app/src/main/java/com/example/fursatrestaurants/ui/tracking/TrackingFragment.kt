@@ -1,6 +1,7 @@
 package com.example.fursatrestaurants.ui.tracking
 
 import android.os.Bundle
+import android.text.format.DateFormat
 import android.view.View
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -21,6 +22,8 @@ import com.example.fursatrestaurants.ui.orders.leaveIfMissing
 import com.example.fursatrestaurants.ui.orders.linesText
 import com.example.fursatrestaurants.util.money
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlin.math.ceil
 
 class TrackingFragment : Fragment(R.layout.fragment_tracking) {
     private val viewModel: OrderDetailViewModel by viewModels {
@@ -38,7 +41,8 @@ class TrackingFragment : Fragment(R.layout.fragment_tracking) {
                 if (order == null) return@collect
                 binding.orderId.text = order.id
                 binding.status.bindStatus(order.status)
-                binding.steps.setStatus(order.status)
+                binding.steps.setOrder(order)
+                bindArrival(binding, order)
                 binding.summary.text = order.linesText()
                 binding.address.text = order.address
                 binding.total.text = money(order.total)
@@ -51,6 +55,25 @@ class TrackingFragment : Fragment(R.layout.fragment_tracking) {
                     findNavController().navigate(R.id.ratingFragment, orderArgs(order.id))
                 }
             }
+            launch {
+                while (true) {
+                    delay(60_000)
+                    viewModel.order.value?.let { bindArrival(binding, it) }
+                }
+            }
         }
+    }
+
+    private fun bindArrival(binding: FragmentTrackingBinding, order: com.example.fursatrestaurants.data.model.Order) {
+        val arrivalAt = order.estimatedArrivalAt
+        binding.arrivalCard.isVisible = arrivalAt != null && order.status != OrderStatus.REJECTED
+        if (arrivalAt == null) return
+        val formatter = DateFormat.getTimeFormat(requireContext())
+        binding.arrivalTime.text = formatter.format(arrivalAt)
+        val remainingMinutes = ceil(((arrivalAt - System.currentTimeMillis()).coerceAtLeast(0) / 60_000.0)).toInt()
+        val prep = order.estimatedPrepMinutes ?: 0
+        val travel = order.estimatedDeliveryMinutes ?: 0
+        val distance = order.distanceKm?.let { String.format(java.util.Locale.getDefault(), " · %.1f km", it) }.orEmpty()
+        binding.arrivalDetail.text = "~$remainingMinutes min · ${prep} min cooking + ${travel} min delivery$distance"
     }
 }

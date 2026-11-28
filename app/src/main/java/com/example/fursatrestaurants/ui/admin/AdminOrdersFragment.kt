@@ -11,17 +11,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.R
-import com.example.fursatrestaurants.data.model.Order
-import com.example.fursatrestaurants.data.model.OrderStatus
 import com.example.fursatrestaurants.databinding.FragmentAdminListBinding
 import com.example.fursatrestaurants.ui.common.back
 import com.example.fursatrestaurants.ui.common.collectStarted
 import com.example.fursatrestaurants.ui.common.snack
 import com.example.fursatrestaurants.ui.orders.OrderAdapter
 import com.example.fursatrestaurants.ui.orders.OrderListItem
-import com.example.fursatrestaurants.util.itemSummary
-import com.example.fursatrestaurants.util.money
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
@@ -36,7 +31,7 @@ class AdminOrdersFragment : Fragment(R.layout.fragment_admin_list) {
         val binding = FragmentAdminListBinding.bind(view)
         binding.toolbar.back(getString(R.string.manage_orders))
         binding.emptyText.text = getString(R.string.no_orders)
-        val adapter = OrderAdapter(getString(R.string.change_status)) { showStatusDialog(it) }
+        val adapter = OrderAdapter(null) {}
         binding.list.layoutManager = LinearLayoutManager(requireContext())
         binding.list.adapter = adapter
         collectStarted {
@@ -50,18 +45,6 @@ class AdminOrdersFragment : Fragment(R.layout.fragment_admin_list) {
         }
     }
 
-    private fun showStatusDialog(order: Order) {
-        val statuses = OrderStatus.entries.toTypedArray()
-        val labels = statuses.map { it.label }.toTypedArray()
-        var picked = order.status.ordinal
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(order.id)
-            .setMessage("${order.customerName}\n${order.phone}\n${order.address}\n\n${order.itemSummary()}\n${money(order.total)}")
-            .setSingleChoiceItems(labels, picked) { _, which -> picked = which }
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.save) { _, _ -> viewModel.update(order.id, statuses[picked]) }
-            .show()
-    }
 }
 
 class AdminOrdersViewModel(app: Application) : AndroidViewModel(app) {
@@ -71,10 +54,4 @@ class AdminOrdersViewModel(app: Application) : AndroidViewModel(app) {
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val messages = _messages.asSharedFlow()
 
-    fun update(orderId: String, status: OrderStatus) {
-        viewModelScope.launch {
-            orders.updateStatus(orderId, status)
-                .onFailure { _messages.emit(it.message ?: "Could not update the status") }
-        }
-    }
 }

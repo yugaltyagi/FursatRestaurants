@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import androidx.core.view.isVisible
 import com.example.fursatrestaurants.data.model.Order
 import com.example.fursatrestaurants.databinding.ItemHeaderBinding
 import com.example.fursatrestaurants.databinding.ItemOrderBinding
@@ -19,7 +20,7 @@ sealed interface OrderListItem {
 }
 
 class OrderAdapter(
-    private val actionLabel: String,
+    private val actionLabel: String?,
     private val onClick: (Order) -> Unit,
 ) : ListAdapter<OrderListItem, RecyclerView.ViewHolder>(DIFF) {
 
@@ -49,11 +50,18 @@ class OrderAdapter(
             binding.orderId.text = order.id
             binding.orderDate.text = formatWhen(order.createdAt)
             binding.items.text = order.itemSummary()
+            binding.payment.text = order.paymentSummary
             binding.amount.text = money(order.total)
             binding.status.bindStatus(order.status)
-            binding.actionButton.text = actionLabel
-            binding.actionButton.setOnClickListener { onClick(order) }
-            binding.root.setOnClickListener { onClick(order) }
+            binding.actionButton.isVisible = actionLabel != null
+            if (actionLabel != null) {
+                binding.actionButton.text = actionLabel
+                binding.actionButton.setOnClickListener { onClick(order) }
+                binding.root.setOnClickListener { onClick(order) }
+            } else {
+                binding.actionButton.setOnClickListener(null)
+                binding.root.setOnClickListener(null)
+            }
         }
     }
 

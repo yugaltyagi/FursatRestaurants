@@ -92,7 +92,10 @@ class AddressBookFragment : Fragment(R.layout.fragment_address_book) {
             val item = LayoutInflater.from(requireContext()).inflate(R.layout.item_saved_address, binding.addressList, false)
             val card = item.findViewById<MaterialCardView>(R.id.addressCard)
             val selected = address.id == selectedAddressId
-            card.strokeColor = ContextCompat.getColor(requireContext(), if (selected && selectOnReturn) R.color.orange else R.color.line)
+            card.strokeColor = ContextCompat.getColor(requireContext(), if (selected && selectOnReturn) R.color.sage else R.color.line)
+            card.setCardBackgroundColor(
+                ContextCompat.getColor(requireContext(), if (selected && selectOnReturn) R.color.sage_soft else R.color.white),
+            )
             card.strokeWidth = resources.getDimensionPixelSize(if (selected && selectOnReturn) R.dimen.address_card_selected_stroke else R.dimen.address_card_stroke)
             item.findViewById<TextView>(R.id.addressLabel).text = buildString {
                 append(address.label)

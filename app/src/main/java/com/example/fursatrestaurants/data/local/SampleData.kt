@@ -2,6 +2,7 @@ package com.example.fursatrestaurants.data.local
 
 import com.example.fursatrestaurants.data.model.Addon
 import com.example.fursatrestaurants.data.model.Category
+import com.example.fursatrestaurants.data.model.Branch
 import com.example.fursatrestaurants.data.model.FoodItem
 import com.example.fursatrestaurants.data.model.Order
 import com.example.fursatrestaurants.data.model.OrderLine
@@ -54,17 +55,6 @@ object SampleData {
             ),
         ),
         food(
-            id = "food_chicken_65",
-            name = "Chicken 65",
-            description = "Crisp spiced chicken with curry leaves and a squeeze of lime.",
-            price = 279.0,
-            rating = 4.5,
-            ratingCount = 142,
-            categoryId = "cat_starters",
-            image = "photo-1599487488170-d11ec9c172f0",
-            addons = listOf(Addon("c65_sauce", "Extra spice sauce", 25.0)),
-        ),
-        food(
             id = "food_spring_rolls",
             name = "Veg Spring Rolls",
             description = "Crisp rolls packed with vegetables, served with sweet chilli.",
@@ -73,20 +63,6 @@ object SampleData {
             ratingCount = 96,
             categoryId = "cat_starters",
             image = "photo-1606525437679-037aca74a3e9",
-        ),
-        food(
-            id = "food_butter_chicken",
-            name = "Butter Chicken",
-            description = "Tandoor chicken in a slow tomato-butter gravy. A house favourite.",
-            price = 349.0,
-            rating = 4.8,
-            ratingCount = 420,
-            categoryId = "cat_mains",
-            image = "photo-1603894584373-5ac82b2ae398",
-            addons = listOf(
-                Addon("bc_butter", "Extra butter", 30.0),
-                Addon("bc_chicken", "Extra chicken", 70.0),
-            ),
         ),
         food(
             id = "food_dal_makhani",
@@ -98,20 +74,6 @@ object SampleData {
             categoryId = "cat_mains",
             image = "photo-1546833999-b9f581a1996d",
             addons = listOf(Addon("dal_butter", "Extra butter", 30.0)),
-        ),
-        food(
-            id = "food_biryani",
-            name = "Hyderabadi Biryani",
-            description = "Fragrant basmati, slow-cooked chicken, and fried onions.",
-            price = 329.0,
-            rating = 4.6,
-            ratingCount = 310,
-            categoryId = "cat_mains",
-            image = "photo-1563379091339-03b21ab4a4f8",
-            addons = listOf(
-                Addon("biryani_raita", "Raita", 25.0),
-                Addon("biryani_egg", "Boiled egg", 30.0),
-            ),
         ),
         food(
             id = "food_paneer_butter",
@@ -208,6 +170,7 @@ object SampleData {
             phone = DemoAccounts.STAFF_PHONE,
             address = "Fursat kitchen",
             role = UserRole.STAFF,
+            branchId = Branch.DEFAULT_ID,
         ),
         UserProfile(
             id = DemoAccounts.ADMIN_ID,
@@ -249,6 +212,7 @@ object SampleData {
             feedback: String? = null,
         ): Order {
             val subtotal = Pricing.round2(lines.sumOf { it.lineTotal })
+            val pricing = Pricing.breakdown(subtotal)
             return Order(
                 id = id,
                 userId = DemoAccounts.CUSTOMER_ID,
@@ -257,14 +221,16 @@ object SampleData {
                 address = DemoAccounts.ADDRESS,
                 items = lines,
                 subtotal = subtotal,
-                tax = Pricing.tax(subtotal),
-                deliveryFee = Pricing.delivery(subtotal),
-                total = Pricing.total(subtotal),
+                tax = pricing.tax,
+                deliveryFee = pricing.deliveryFee,
+                total = pricing.total,
                 status = status,
                 createdAt = createdAt,
                 updatedAt = createdAt,
                 rating = rating,
                 feedback = feedback,
+                discountAmount = pricing.discountAmount,
+                appliedOffer = pricing.appliedOffer,
             )
         }
 
@@ -272,7 +238,7 @@ object SampleData {
         return listOf(
             order(
                 id = "FR4K8M2Q",
-                lines = listOf(line("food_butter_chicken", 1), line("food_garlic_naan", 2)),
+                lines = listOf(line("food_dal_makhani", 1), line("food_garlic_naan", 2)),
                 status = OrderStatus.DELIVERED,
                 createdAt = now - 26 * hour,
             ),
@@ -286,7 +252,7 @@ object SampleData {
             ),
             order(
                 id = "FR9P3L7A",
-                lines = listOf(line("food_biryani", 1, listOf("biryani_raita")), line("food_lassi", 1)),
+                lines = listOf(line("food_paneer_tikka", 1), line("food_lassi", 1)),
                 status = OrderStatus.PREPARING,
                 createdAt = now - 25 * 60 * 1000L,
             ),

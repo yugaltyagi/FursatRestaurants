@@ -20,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.R
 import com.example.fursatrestaurants.data.model.Addon
+import com.example.fursatrestaurants.data.model.PriceOption
 import com.example.fursatrestaurants.data.repo.CartRepository
 import com.example.fursatrestaurants.databinding.FragmentFoodDetailBinding
 import com.example.fursatrestaurants.databinding.ItemAddonBinding
@@ -29,6 +30,7 @@ import com.example.fursatrestaurants.ui.common.loadFood
 import com.example.fursatrestaurants.util.Pricing
 import com.example.fursatrestaurants.util.money
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -57,6 +59,10 @@ class FoodDetailFragment : Fragment(R.layout.fragment_food_detail) {
                 .setAnchorView(binding.bottomBar)
                 .show()
         }
+        val optionButtons = mutableMapOf<Int, String>()
+        binding.priceOptionGroup.addOnButtonCheckedListener { group, checkedId, isChecked ->
+            if (isChecked) viewModel.selectPriceOption(optionButtons[checkedId])
+        }
 
         collectStarted {
             launch {
@@ -70,8 +76,31 @@ class FoodDetailFragment : Fragment(R.layout.fragment_food_detail) {
                     binding.foodName.text = food.name
                     binding.foodDescription.text = food.description
                     binding.foodRating.text = "${food.rating} ★  (${food.ratingCount})"
-                    binding.foodPrice.text = money(food.price)
-                    binding.heroImage.loadFood(food.imageUrl)
+                    binding.foodPrice.text = if (food.priceOptions.size > 1) "From ${money(food.priceOptions.minOf { it.price })}" else money(food.priceOptions.singleOrNull()?.price ?: food.price)
+                    if (binding.priceOptionGroup.childCount != food.priceOptions.size) {
+                        binding.priceOptionGroup.removeAllViews()
+                        optionButtons.clear()
+                        food.priceOptions.forEachIndexed { index, option ->
+                            val button = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                                id = View.generateViewId()
+                                text = "${option.label}  ·  ${money(option.price)}"
+                                isCheckable = true
+                                layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                    marginEnd = if (index < food.priceOptions.lastIndex) 8 else 0
+                                }
+                            }
+                            optionButtons[button.id] = option.id
+                            binding.priceOptionGroup.addView(button)
+                        }
+                    }
+                    binding.priceOptionGroup.isVisible = food.priceOptions.size > 1
+                    ui.priceOption?.let { selected ->
+                        food.priceOptions.firstOrNull { it.id == selected.id }?.let { current ->
+                            val index = food.priceOptions.indexOf(current)
+                            binding.priceOptionGroup.check(binding.priceOptionGroup.getChildAt(index).id)
+                        }
+                    }
+                    binding.heroImage.loadFood(food.imageUrl, targetWidth = 960)
                     binding.heroImage.contentDescription = getString(R.string.cd_food_image, food.name)
                     binding.quantityValue.text = ui.quantity.toString()
                     binding.decreaseButton.isEnabled = ui.quantity > 1
@@ -94,13 +123,17 @@ class FoodDetailViewModel(app: Application, private val foodId: String) : Androi
     private val container = (app as FursatApp).container
     private val quantity = MutableStateFlow(1)
     private val selected = MutableStateFlow<Set<String>>(emptySet())
+    private val selectedOptionId = MutableStateFlow<String?>(null)
     private val food = container.menu.foods.combine(MutableStateFlow(foodId)) { foods, id ->
         foods.find { it.id == id }
     }
-    val ui = combine(food, quantity, selected) { item, qty, ids ->
+    val ui = combine(food, quantity, selected, selectedOptionId) { item, qty, ids, optionId ->
+        val option = item?.priceOptions?.firstOrNull { it.id == optionId }
+            ?: item?.priceOptions?.singleOrNull()
+            ?: item?.priceOptions?.firstOrNull()
         val extra = item?.addons?.filter { it.id in ids }?.sumOf { it.price } ?: 0.0
-        val price = if (item == null) 0.0 else Pricing.round2((item.price + extra) * qty)
-        DetailUi(item, qty, ids, price)
+        val price = if (item == null) 0.0 else Pricing.round2(((option?.price ?: item.price) + extra) * qty)
+        DetailUi(item, qty, ids, price, option)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailUi(null, 1, emptySet(), 0.0))
 
     fun increase() {
@@ -115,11 +148,13 @@ class FoodDetailViewModel(app: Application, private val foodId: String) : Androi
         selected.value = if (checked) selected.value + id else selected.value - id
     }
 
+    fun selectPriceOption(id: String?) { selectedOptionId.value = id }
+
     fun addToCart(): Boolean {
         val state = ui.value
         val item = state.food ?: return false
         val addons = item.addons.filter { it.id in state.selectedIds }
-        return container.cart.add(item, state.quantity, addons)
+        return container.cart.add(item, state.quantity, addons, state.priceOption?.id)
     }
 
     companion object {
@@ -137,6 +172,7 @@ data class DetailUi(
     val quantity: Int,
     val selectedIds: Set<String>,
     val linePrice: Double,
+    val priceOption: PriceOption? = null,
 )
 
 private class AddonAdapter(

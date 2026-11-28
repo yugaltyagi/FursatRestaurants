@@ -42,16 +42,20 @@ class CartRepository(
     fun currentItems(): List<CartItem> = mapLines(_lines.value, menu.foods.value)
 
     /** Returns false when the dish can't be ordered right now. */
-    fun add(food: FoodItem, quantity: Int, addons: List<Addon>): Boolean {
+    fun add(food: FoodItem, quantity: Int, addons: List<Addon>, optionId: String? = null): Boolean {
         if (quantity < 1 || !food.isAvailable) return false
+        val option = food.priceOptions.firstOrNull { it.id == optionId }
+            ?: food.priceOptions.singleOrNull()
+            ?: if (food.priceOptions.isEmpty()) null else return false
         val addonIds = addons.map { it.id }.sorted()
         val lines = _lines.value.toMutableList()
-        val index = lines.indexOfFirst { it.foodId == food.id && it.addonIds == addonIds }
+        val selectedOptionId = option?.id.orEmpty()
+        val index = lines.indexOfFirst { it.foodId == food.id && it.addonIds == addonIds && it.priceOptionId == selectedOptionId }
         if (index >= 0) {
             val existing = lines[index]
             lines[index] = existing.copy(quantity = (existing.quantity + quantity).coerceAtMost(MAX_QUANTITY))
         } else {
-            lines.add(StoredCartLine(food.id, quantity.coerceAtMost(MAX_QUANTITY), addonIds))
+            lines.add(StoredCartLine(food.id, quantity.coerceAtMost(MAX_QUANTITY), addonIds, selectedOptionId))
         }
         update(lines)
         return true
@@ -82,7 +86,8 @@ class CartRepository(
         return lines.mapNotNull { line ->
             val food = foods.find { it.id == line.foodId } ?: return@mapNotNull null
             val addons = food.addons.filter { it.id in line.addonIds }
-            val unit = Pricing.round2(food.price + addons.sumOf { it.price })
+            val option = food.priceOptions.firstOrNull { it.id == line.priceOptionId } ?: food.priceOptions.singleOrNull()
+            val unit = Pricing.round2((option?.price ?: food.price) + addons.sumOf { it.price })
             CartItem(
                 foodId = food.id,
                 name = food.name,
@@ -93,6 +98,8 @@ class CartRepository(
                 unitPrice = unit,
                 lineTotal = Pricing.round2(unit * line.quantity),
                 available = food.isAvailable,
+                priceOptionId = option?.id.orEmpty(),
+                priceOptionLabel = option?.label.orEmpty(),
             )
         }
     }

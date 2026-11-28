@@ -13,7 +13,6 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
 import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.R
@@ -40,16 +39,17 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentProfileBinding.bind(view)
+        val versionName = runCatching {
+            requireContext().packageManager
+                .getPackageInfo(requireContext().packageName, 0)
+                .versionName
+        }.getOrNull().orEmpty()
+        binding.displayVersion.text = getString(R.string.app_version, versionName)
         binding.ordersCard.setOnClickListener {
-            val options = NavOptions.Builder().setPopUpTo(R.id.homeFragment, false).setLaunchSingleTop(true).build()
-            findNavController().navigate(R.id.ordersFragment, null, options)
+            findNavController().navigate(R.id.ordersFragment)
         }
         binding.helpCard.setOnClickListener {
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.need_help)
-                .setMessage(R.string.help_body)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            findNavController().navigate(R.id.helpSupportFragment)
         }
         binding.appearanceCard.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())

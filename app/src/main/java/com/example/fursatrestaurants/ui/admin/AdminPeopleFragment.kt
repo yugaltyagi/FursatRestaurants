@@ -52,11 +52,7 @@ class AdminPeopleFragment : Fragment(R.layout.fragment_admin_list) {
         binding.emptyText.text = getString(if (staff) R.string.no_staff else R.string.no_customers)
         binding.primaryButton.isVisible = staff
         binding.primaryButton.text = getString(R.string.add_staff)
-        val adapter = PeopleAdapter(if (staff) getString(R.string.make_customer) else getString(R.string.make_staff)) { person ->
-            val next = if (staff) UserRole.CUSTOMER else UserRole.STAFF
-            val label = if (staff) getString(R.string.make_customer) else getString(R.string.make_staff)
-            confirm(label, person.name, label) { viewModel.setRole(person.id, next) }
-        }
+        val adapter = PeopleAdapter(staff, { person -> showBranchPicker(person) })
         binding.list.layoutManager = LinearLayoutManager(requireContext())
         binding.list.adapter = adapter
         binding.primaryButton.setOnClickListener { showAddStaff() }
@@ -93,21 +89,33 @@ class AdminPeopleFragment : Fragment(R.layout.fragment_admin_list) {
             }
             .show()
     }
+
+    private fun showBranchPicker(person: UserProfile) {
+        val branches = viewModel.branches.value.filter { it.isActive }
+        if (branches.isEmpty()) { snack("Add a branch first"); return }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Assign ${person.name} to a branch")
+            .setSingleChoiceItems(branches.map { it.name }.toTypedArray(), branches.indexOfFirst { it.id == person.branchId }) { dialog, which ->
+                dialog.dismiss()
+                viewModel.assignBranch(person.id, branches[which].id)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
 }
 
 class AdminPeopleViewModel(app: Application, private val role: UserRole) : AndroidViewModel(app) {
     private val auth = (app as FursatApp).container.auth
+    private val branchRepo = (app as FursatApp).container.branches
+    val branches = branchRepo.branches
     val firebaseMode = auth.firebaseMode
     val people = auth.users.map { users -> users.filter { it.role == role } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val messages = _messages.asSharedFlow()
 
-    fun setRole(userId: String, role: UserRole) {
-        viewModelScope.launch {
-            auth.setRole(userId, role)
-                .onFailure { _messages.emit(it.message ?: "Could not update that account") }
-        }
+    fun assignBranch(userId: String, branchId: String) {
+        viewModelScope.launch { auth.assignStaffBranch(userId, branchId).onFailure { _messages.emit(it.message ?: "Could not assign staff branch") } }
     }
 
     fun addStaff(name: String, identifier: String, phone: String, password: String) {
@@ -128,8 +136,8 @@ class AdminPeopleViewModel(app: Application, private val role: UserRole) : Andro
 }
 
 private class PeopleAdapter(
-    private val action: String,
-    private val onAction: (UserProfile) -> Unit,
+    private val isStaff: Boolean,
+    private val onBranch: (UserProfile) -> Unit,
 ) : ListAdapter<UserProfile, PeopleAdapter.Holder>(DIFF) {
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
         Holder(ItemPersonBinding.inflate(LayoutInflater.from(parent.context), parent, false))
@@ -142,8 +150,9 @@ private class PeopleAdapter(
             binding.contact.text = listOf(person.email, person.phone).filter { it.isNotBlank() }.joinToString(" · ")
             binding.address.isVisible = person.address.isNotBlank()
             binding.address.text = person.address
-            binding.roleButton.text = action
-            binding.roleButton.setOnClickListener { onAction(person) }
+            binding.branchButton.isVisible = isStaff
+            binding.branchButton.text = person.branchId?.let { "Branch: ${it.replace('_', ' ').replaceFirstChar(Char::uppercase)}" } ?: "Assign branch"
+            binding.branchButton.setOnClickListener { onBranch(person) }
         }
     }
 

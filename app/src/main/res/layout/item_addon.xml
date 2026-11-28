@@ -3,8 +3,12 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
-    android:minHeight="48dp"
-    android:orientation="horizontal">
+    android:layout_marginBottom="8dp"
+    android:background="@drawable/bg_addon_option"
+    android:minHeight="56dp"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp">
 
     <CheckBox
         android:id="@+id/addonCheck"
@@ -12,6 +16,7 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:buttonTint="@color/orange"
+        android:textSize="14sp"
         android:textColor="@color/ink" />
 
     <TextView

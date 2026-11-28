@@ -1,6 +1,6 @@
 {
-  "name": "fursat-order-alerts",
-  "description": "Send new-order push alerts to restaurant staff devices.",
+  "name": "fursat-restaurant-backend",
+  "description": "Order validation, payment processing, and restaurant notifications.",
   "private": true,
   "engines": {
     "node": "22"

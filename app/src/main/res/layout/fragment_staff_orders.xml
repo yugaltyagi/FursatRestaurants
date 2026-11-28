@@ -15,6 +15,16 @@
         app:title="@string/kitchen"
         app:titleTextColor="@color/ink" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/inventoryButton"
+        style="@style/Widget.Fursat.Button.Outlined"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="20dp"
+        android:text="Branch inventory" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent">

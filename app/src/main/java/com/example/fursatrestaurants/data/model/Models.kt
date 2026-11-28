@@ -14,6 +14,7 @@ data class UserProfile(
     val address: String,
     val role: UserRole,
     val savedAddresses: List<DeliveryAddress> = emptyList(),
+    val branchId: String? = null,
 )
 
 data class DeliveryAddress(
@@ -41,6 +42,7 @@ data class DeliveryAddress(
 }
 
 enum class OrderStatus(val label: String) {
+    PAYMENT_PENDING("Payment pending"),
     RECEIVED("Received"),
     PREPARING("Preparing"),
     READY("Ready"),
@@ -54,7 +56,7 @@ enum class OrderStatus(val label: String) {
         PREPARING -> READY
         READY -> OUT_FOR_DELIVERY
         OUT_FOR_DELIVERY -> DELIVERED
-        DELIVERED, REJECTED -> null
+        PAYMENT_PENDING, DELIVERED, REJECTED -> null
     }
 
     val isTerminal: Boolean get() = this == DELIVERED || this == REJECTED
@@ -63,6 +65,12 @@ enum class OrderStatus(val label: String) {
 data class Addon(
     val id: String,
     val name: String,
+    val price: Double,
+)
+
+data class PriceOption(
+    val id: String,
+    val label: String,
     val price: Double,
 )
 
@@ -82,14 +90,51 @@ data class FoodItem(
     val imageUrl: String,
     val addons: List<Addon> = emptyList(),
     val isAvailable: Boolean = true,
+    val cookTimeMinutes: Int = 20,
+    val branchIds: List<String> = listOf(Branch.DEFAULT_ID),
+    val priceOptions: List<PriceOption> = emptyList(),
+    val isVegetarian: Boolean = true,
+)
+
+data class Branch(
+    val id: String,
+    val name: String,
+    val address: String,
+    val latitude: Double?,
+    val longitude: Double?,
+    val deliveryRadiusKm: Double = 5.0,
+    val isActive: Boolean = true,
+) {
+    val isConfigured: Boolean get() = latitude != null && longitude != null
+
+    companion object {
+        const val DEFAULT_ID = "ashok_nagar"
+        const val SIDDHARTH_ID = "siddharth_vihar"
+    }
+}
+
+data class InventoryStock(
+    val id: String,
+    val branchId: String,
+    val foodId: String,
+    val availablePortions: Int,
+    val lowStockThreshold: Int,
+    val updatedAt: Long,
+)
+
+data class BranchMenuAvailability(
+    val branchId: String,
+    val foodId: String,
+    val isAvailable: Boolean,
 )
 
 data class StoredCartLine(
     val foodId: String,
     val quantity: Int,
     val addonIds: List<String>,
+    val priceOptionId: String = "",
 ) {
-    val key: String get() = "$foodId:${addonIds.joinToString(",")}"
+    val key: String get() = "$foodId:$priceOptionId:${addonIds.joinToString(",")}"
 }
 
 data class CartItem(
@@ -102,8 +147,10 @@ data class CartItem(
     val unitPrice: Double,
     val lineTotal: Double,
     val available: Boolean = true,
+    val priceOptionId: String = "",
+    val priceOptionLabel: String = "",
 ) {
-    val key: String get() = "$foodId:${addonIds.joinToString(",")}"
+    val key: String get() = "$foodId:$priceOptionId:${addonIds.joinToString(",")}"
 }
 
 data class OrderLine(
@@ -113,6 +160,9 @@ data class OrderLine(
     val unitPrice: Double,
     val addonSummary: String,
     val lineTotal: Double,
+    val cookTimeMinutes: Int = 20,
+    val addonIds: List<String> = emptyList(),
+    val priceOptionLabel: String = "",
 )
 
 data class Order(
@@ -130,14 +180,39 @@ data class Order(
     val createdAt: Long,
     val updatedAt: Long = createdAt,
     val paymentMethod: String = PAY_ON_DELIVERY,
+    val paymentStatus: String = if (paymentMethod == PAY_ON_DELIVERY) PAYMENT_UNPAID else PAYMENT_PENDING,
     val rating: Int? = null,
     val feedback: String? = null,
     val deliveryLatitude: Double? = null,
     val deliveryLongitude: Double? = null,
     val deliveryMapsLink: String? = null,
+    val estimatedPrepMinutes: Int? = null,
+    val distanceKm: Double? = null,
+    val estimatedDeliveryMinutes: Int? = null,
+    val estimatedArrivalAt: Long? = null,
+    val rejectionReason: String? = null,
+    val branchId: String = Branch.DEFAULT_ID,
+    val discountAmount: Double = 0.0,
+    val appliedOffer: String? = null,
 ) {
+    val paymentStatusLabel: String
+        get() = when (paymentStatus.uppercase()) {
+            PAYMENT_UNPAID -> "Unpaid"
+            PAYMENT_PENDING -> "Pending"
+            PAYMENT_PAID -> "Paid"
+            PAYMENT_FAILED -> "Failed"
+            else -> paymentStatus.lowercase().replaceFirstChar(Char::uppercase)
+        }
+
+    val paymentSummary: String
+        get() = "$paymentMethod · $paymentStatusLabel"
+
     companion object {
         const val PAY_ON_DELIVERY = "Pay on delivery"
+        const val PAYMENT_UNPAID = "UNPAID"
+        const val PAYMENT_PENDING = "PENDING"
+        const val PAYMENT_PAID = "PAID"
+        const val PAYMENT_FAILED = "FAILED"
     }
 }
 

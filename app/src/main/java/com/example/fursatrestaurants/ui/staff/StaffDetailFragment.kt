@@ -5,11 +5,18 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.R
 import com.example.fursatrestaurants.data.model.OrderStatus
@@ -18,7 +25,6 @@ import com.example.fursatrestaurants.databinding.FragmentStaffDetailBinding
 import com.example.fursatrestaurants.ui.common.Args
 import com.example.fursatrestaurants.ui.common.back
 import com.example.fursatrestaurants.ui.common.collectStarted
-import com.example.fursatrestaurants.ui.common.confirm
 import com.example.fursatrestaurants.ui.common.snack
 import com.example.fursatrestaurants.ui.orders.OrderDetailViewModel
 import com.example.fursatrestaurants.ui.orders.leaveIfMissing
@@ -36,6 +42,8 @@ class StaffDetailFragment : Fragment(R.layout.fragment_staff_detail) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentStaffDetailBinding.bind(view)
+        var promptRejection = savedInstanceState == null && requireArguments().getBoolean(ARG_PROMPT_REJECTION)
+        if (promptRejection) requireArguments().putBoolean(ARG_PROMPT_REJECTION, false)
         binding.toolbar.back(getString(R.string.kitchen))
         leaveIfMissing(orderViewModel)
         binding.advanceButton.setOnClickListener {
@@ -50,15 +58,7 @@ class StaffDetailFragment : Fragment(R.layout.fragment_staff_detail) {
             actionViewModel.advance(order.id, next)
         }
         binding.rejectButton.setOnClickListener {
-            val order = orderViewModel.order.value ?: return@setOnClickListener
-            confirm(
-                getString(R.string.reject_order_title),
-                getString(R.string.reject_order_confirmation),
-                getString(R.string.reject_order),
-            ) {
-                binding.rejectButton.isEnabled = false
-                actionViewModel.respond(order.id, accepted = false)
-            }
+            showRejectionDialog(binding)
         }
         binding.navigateButton.setOnClickListener {
             val order = orderViewModel.order.value ?: return@setOnClickListener
@@ -106,6 +106,7 @@ class StaffDetailFragment : Fragment(R.layout.fragment_staff_detail) {
                     binding.steps.setStatus(order.status)
                     binding.items.text = order.linesText()
                     binding.total.text = money(order.total)
+                    binding.paymentInfo.text = order.paymentSummary
                     binding.rejectButton.isVisible = order.status == OrderStatus.RECEIVED
                     binding.rejectButton.isEnabled = order.status == OrderStatus.RECEIVED
                     val next = order.status.next()
@@ -117,6 +118,10 @@ class StaffDetailFragment : Fragment(R.layout.fragment_staff_detail) {
                     } else {
                         getString(R.string.mark_as, next.label)
                     }
+                    if (promptRejection && order.status == OrderStatus.RECEIVED) {
+                        promptRejection = false
+                        binding.rejectButton.post { showRejectionDialog(binding) }
+                    }
                 }
             }
             launch {
@@ -127,6 +132,89 @@ class StaffDetailFragment : Fragment(R.layout.fragment_staff_detail) {
                 }
             }
         }
+    }
+
+    private fun showRejectionDialog(binding: FragmentStaffDetailBinding) {
+        val order = orderViewModel.order.value ?: return
+        val reasons = resources.getStringArray(R.array.order_rejection_reasons)
+        val content = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val choices = RadioGroup(requireContext()).apply { orientation = RadioGroup.VERTICAL }
+        val radioIds = reasons.map { reason ->
+            val id = View.generateViewId()
+            choices.addView(RadioButton(requireContext()).apply {
+                this.id = id
+                text = reason
+                setPadding(0, dp(7), 0, dp(7))
+            })
+            id
+        }
+        val otherInput = TextInputLayout(requireContext()).apply {
+            hint = getString(R.string.rejection_reason_other_hint)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) }
+            addView(TextInputEditText(context).apply {
+                minLines = 2
+                maxLines = 4
+                filters = arrayOf(android.text.InputFilter.LengthFilter(200))
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                    android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            })
+        }
+        val validation = TextView(requireContext()).apply {
+            setTextColor(context.getColor(R.color.danger))
+            textSize = 13f
+            visibility = View.GONE
+            setPadding(0, dp(6), 0, 0)
+        }
+        choices.setOnCheckedChangeListener { _, checkedId ->
+            otherInput.visibility = if (checkedId == radioIds.lastOrNull()) View.VISIBLE else View.GONE
+            otherInput.error = null
+            validation.visibility = View.GONE
+        }
+        content.addView(choices)
+        content.addView(otherInput)
+        content.addView(validation)
+
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.reject_order_title)
+            .setView(content)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.reject_order, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val selectedIndex = radioIds.indexOf(choices.checkedRadioButtonId)
+                if (selectedIndex < 0) {
+                    validation.setText(R.string.choose_rejection_reason_error)
+                    validation.visibility = View.VISIBLE
+                    return@setOnClickListener
+                }
+                val reason = if (selectedIndex == reasons.lastIndex) {
+                    otherInput.editText?.text?.toString()?.trim().orEmpty()
+                } else reasons[selectedIndex]
+                if (reason.isBlank()) {
+                    otherInput.error = getString(R.string.rejection_reason_required)
+                    return@setOnClickListener
+                }
+                binding.rejectButton.isEnabled = false
+                actionViewModel.respond(order.id, accepted = false, rejectionReason = reason)
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        const val ARG_PROMPT_REJECTION = "promptReject"
     }
 }
 
@@ -142,9 +230,9 @@ class StaffActionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun respond(orderId: String, accepted: Boolean) {
+    fun respond(orderId: String, accepted: Boolean, rejectionReason: String? = null) {
         viewModelScope.launch {
-            val result = orders.respondToIncomingOrder(orderId, accepted)
+            val result = orders.respondToIncomingOrder(orderId, accepted, rejectionReason)
             result.onSuccess {
                 IncomingOrderAlertService.clearOrder(getApplication(), orderId)
             }.onFailure { _messages.emit(it.message ?: "Could not respond to the order") }

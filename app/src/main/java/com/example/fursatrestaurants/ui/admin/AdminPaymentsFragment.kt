@@ -20,7 +20,7 @@ import com.example.fursatrestaurants.data.model.Order
 import com.example.fursatrestaurants.databinding.FragmentAdminListBinding
 import com.example.fursatrestaurants.databinding.ItemPaymentBinding
 import com.example.fursatrestaurants.ui.common.back
-import com.example.fursatrestaurants.ui.common.bindStatus
+import com.example.fursatrestaurants.ui.common.bindPaymentStatus
 import com.example.fursatrestaurants.ui.common.collectStarted
 import com.example.fursatrestaurants.util.money
 import kotlinx.coroutines.flow.SharingStarted
@@ -61,8 +61,8 @@ private class PaymentAdapter : ListAdapter<Order, PaymentAdapter.Holder>(DIFF) {
             binding.orderId.text = order.id
             binding.customer.text = "${order.customerName} · ${order.phone}"
             binding.amount.text = money(order.total)
-            binding.method.bindStatus(order.status)
-            binding.method.text = "${order.paymentMethod} · ${order.status.label}"
+            binding.method.bindPaymentStatus(order.paymentStatus)
+            binding.method.text = order.paymentSummary
         }
     }
 

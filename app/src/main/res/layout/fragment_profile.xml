@@ -278,5 +278,13 @@
             android:textColor="@color/muted"
             android:textSize="14sp"
             android:textStyle="bold" />
+        <TextView
+            android:id="@+id/displayVersion"
+            style="@style/TextAppearance.Fursat.Muted"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:textSize="12sp" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

@@ -23,6 +23,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_bottom_nav"
+        android:elevation="10dp"
         android:visibility="gone"
         app:itemIconTint="@color/bottom_nav"
         app:itemTextColor="@color/bottom_nav"

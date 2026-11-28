@@ -19,7 +19,10 @@ fun formatWhen(millis: Long): String =
 
 fun Order.itemSummary(): String {
     if (items.isEmpty()) return ""
-    val shown = items.take(3).joinToString { "${it.quantity} × ${it.name}" }
+    val shown = items.take(3).joinToString { line ->
+        val size = line.priceOptionLabel.takeIf(String::isNotBlank)?.let { " ($it)" }.orEmpty()
+        "${line.quantity} × ${line.name}$size"
+    }
     val extra = items.size - 3
     return if (extra > 0) "$shown +$extra more" else shown
 }

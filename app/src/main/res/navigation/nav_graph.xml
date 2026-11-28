@@ -34,7 +34,7 @@
     </fragment>
     <fragment
         android:id="@+id/cartFragment"
-        android:name="com.example.fursatrestaurants.ui.cart.CartFragment"
+        android:name="com.example.fursatrestaurants.ui.checkout.CheckoutFragment"
         android:label="@string/nav_cart" />
     <fragment
         android:id="@+id/checkoutFragment"
@@ -55,6 +55,7 @@
         <argument
             android:name="orderId"
             app:argType="string" />
+        <deepLink app:uri="fursat://order/{orderId}" />
     </fragment>
     <fragment
         android:id="@+id/ordersFragment"
@@ -72,6 +73,10 @@
         android:id="@+id/profileFragment"
         android:name="com.example.fursatrestaurants.ui.profile.ProfileFragment"
         android:label="@string/nav_profile" />
+    <fragment
+        android:id="@+id/helpSupportFragment"
+        android:name="com.example.fursatrestaurants.ui.profile.HelpSupportFragment"
+        android:label="@string/help_support_title" />
     <fragment
         android:id="@+id/addressBookFragment"
         android:name="com.example.fursatrestaurants.ui.address.AddressBookFragment"
@@ -118,6 +123,11 @@
         <argument
             android:name="orderId"
             app:argType="string" />
+        <argument
+            android:name="promptReject"
+            android:defaultValue="false"
+            app:argType="boolean" />
+        <deepLink app:uri="fursat://staff-order/{orderId}?promptReject={promptReject}" />
     </fragment>
     <fragment
         android:id="@+id/adminHomeFragment"
@@ -170,4 +180,12 @@
         android:id="@+id/adminFeedbackFragment"
         android:name="com.example.fursatrestaurants.ui.admin.AdminFeedbackFragment"
         android:label="@string/manage_feedback" />
+    <fragment
+        android:id="@+id/adminBranchesFragment"
+        android:name="com.example.fursatrestaurants.ui.admin.AdminBranchesFragment"
+        android:label="Branches" />
+    <fragment
+        android:id="@+id/inventoryFragment"
+        android:name="com.example.fursatrestaurants.ui.admin.InventoryFragment"
+        android:label="Inventory" />
 </navigation>

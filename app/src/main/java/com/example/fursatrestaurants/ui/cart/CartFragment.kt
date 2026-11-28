@@ -25,6 +25,7 @@ import com.example.fursatrestaurants.databinding.ItemCartBinding
 import com.example.fursatrestaurants.ui.common.bindTotals
 import com.example.fursatrestaurants.ui.common.collectStarted
 import com.example.fursatrestaurants.ui.common.confirm
+import com.example.fursatrestaurants.ui.common.loadFood
 import com.example.fursatrestaurants.util.Pricing
 import com.example.fursatrestaurants.util.money
 import kotlinx.coroutines.flow.SharingStarted
@@ -82,7 +83,7 @@ class CartViewModel(app: Application) : AndroidViewModel(app) {
     fun remove(key: String) = cart.remove(key)
 }
 
-private class CartAdapter(
+internal class CartAdapter(
     private val onIncrease: (CartItem) -> Unit,
     private val onDecrease: (CartItem) -> Unit,
     private val onRemove: (CartItem) -> Unit,
@@ -93,10 +94,12 @@ private class CartAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
 
-    inner class Holder(private val binding: ItemCartBinding) : RecyclerView.ViewHolder(binding.root) {
+    internal inner class Holder(private val binding: ItemCartBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: CartItem) {
             binding.itemName.text = item.name
-            val note = if (item.available) item.addonSummary else binding.root.context.getString(R.string.unavailable)
+            binding.foodImage.loadFood(item.imageUrl)
+            binding.foodImage.contentDescription = binding.root.context.getString(R.string.cd_food_image, item.name)
+            val note = if (item.available) listOf(item.priceOptionLabel, item.addonSummary).filter(String::isNotBlank).joinToString(" · ") else binding.root.context.getString(R.string.unavailable)
             binding.itemAddons.isVisible = note.isNotBlank()
             binding.itemAddons.text = note
             binding.itemAddons.setTextColor(

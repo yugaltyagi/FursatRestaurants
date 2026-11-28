@@ -1,6 +1,7 @@
 package com.example.fursatrestaurants.ui.common
 
 import android.content.res.ColorStateList
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.View
@@ -8,6 +9,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.IdRes
 import androidx.core.os.bundleOf
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -16,6 +18,7 @@ import androidx.navigation.NavOptions
 import androidx.navigation.findNavController
 import androidx.navigation.fragment.findNavController
 import coil.load
+import coil.request.CachePolicy
 import com.example.fursatrestaurants.FursatApp
 import com.example.fursatrestaurants.R
 import com.example.fursatrestaurants.data.model.OrderStatus
@@ -87,31 +90,66 @@ fun MaterialToolbar.back(title: String) {
 }
 
 fun ViewTotalsBinding.bindTotals(subtotal: Double) {
-    subtotalValue.text = money(subtotal)
-    taxValue.text = money(Pricing.tax(subtotal))
-    deliveryValue.text = money(Pricing.delivery(subtotal))
-    totalValue.text = money(Pricing.total(subtotal))
+    val bill = Pricing.breakdown(subtotal)
+    subtotalValue.text = money(bill.subtotal)
+    discountRow.isVisible = bill.discountAmount > 0.0
+    discountLabel.text = bill.discountLabel
+    discountValue.text = "−${money(bill.discountAmount)}"
+    taxValue.text = money(bill.tax)
+    deliveryValue.text = if (bill.freeDelivery) "FREE" else money(bill.deliveryFee)
+    deliveryValue.setTextColor(root.context.getColor(if (bill.freeDelivery) R.color.success else R.color.ink))
+    totalValue.text = money(bill.total)
 }
 
-fun ImageView.loadFood(url: String) {
+fun ImageView.loadFood(url: String, targetWidth: Int = 480) {
     when {
         url.isBlank() -> setImageResource(R.drawable.bg_food_placeholder)
         url.startsWith("/") -> load(File(url)) {
-            crossfade(true)
+            size(targetWidth, targetWidth * 3 / 4)
+            crossfade(120)
+            memoryCachePolicy(CachePolicy.ENABLED)
+            diskCachePolicy(CachePolicy.ENABLED)
             placeholder(R.drawable.bg_food_placeholder)
             error(R.drawable.bg_food_placeholder)
         }
-        else -> load(url) {
-            crossfade(true)
+        else -> load(url.optimizedFoodImageUrl(targetWidth)) {
+            size(targetWidth, targetWidth * 3 / 4)
+            crossfade(120)
+            memoryCachePolicy(CachePolicy.ENABLED)
+            diskCachePolicy(CachePolicy.ENABLED)
             placeholder(R.drawable.bg_food_placeholder)
             error(R.drawable.bg_food_placeholder)
         }
     }
 }
 
+private fun String.optimizedFoodImageUrl(targetWidth: Int): String {
+    if (!startsWith("https://images.unsplash.com/")) return this
+    return Uri.parse(this).buildUpon().clearQuery()
+        .appendQueryParameter("auto", "format")
+        .appendQueryParameter("fit", "crop")
+        .appendQueryParameter("w", targetWidth.coerceIn(320, 960).toString())
+        .appendQueryParameter("q", "65")
+        .build().toString()
+}
+
 fun TextView.bindStatus(status: OrderStatus) {
     text = status.label
-    val color = context.getColor(status.colorRes())
+    bindStatusPill(context.getColor(status.colorRes()))
+}
+
+fun TextView.bindPaymentStatus(paymentStatus: String) {
+    val colorRes = when (paymentStatus.uppercase()) {
+        com.example.fursatrestaurants.data.model.Order.PAYMENT_PAID -> R.color.success
+        com.example.fursatrestaurants.data.model.Order.PAYMENT_FAILED -> R.color.danger
+        com.example.fursatrestaurants.data.model.Order.PAYMENT_PENDING,
+        com.example.fursatrestaurants.data.model.Order.PAYMENT_UNPAID -> R.color.orange
+        else -> R.color.muted
+    }
+    bindStatusPill(context.getColor(colorRes))
+}
+
+private fun TextView.bindStatusPill(color: Int) {
     setTextColor(color)
     background = GradientDrawable().apply {
         cornerRadius = 20f * resources.displayMetrics.density
@@ -124,6 +162,7 @@ fun TextView.bindStatus(status: OrderStatus) {
 }
 
 fun OrderStatus.colorRes(): Int = when (this) {
+    OrderStatus.PAYMENT_PENDING -> R.color.orange
     OrderStatus.RECEIVED -> R.color.orange
     OrderStatus.PREPARING -> R.color.star
     OrderStatus.READY -> R.color.teal

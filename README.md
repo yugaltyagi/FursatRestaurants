@@ -8,50 +8,41 @@ The project is structured as an MVP using Kotlin, XML, MVVM, Firebase Authentica
 
 ### Implemented Scope
 
-| Area | Status | What was delivered |
+| Area | Status | Current implementation |
 |---|---|---|
-| Project Setup | Implemented | Kotlin + XML app, Material theme, cream/orange design system, minSdk 24, view binding, Gradle dependencies |
-| Architecture | Implemented | MVVM, FursatApp container, repositories, models, local store, Firebase gate |
-| Navigation | Implemented | Single-activity navigation graph, role routing, customer bottom navigation |
-| Customer Authentication | Manually verified | Phone OTP sign-in, customer profile creation in Firestore, returning-customer sign-in, and navigation to Home tested |
-| Staff Authentication | Manually verified | Staff email/password sign-in and Staff role routing tested |
-| Admin Authentication | Manually verified | Admin email/password sign-in and Admin role routing tested |
-| Customer Menu | Implemented; latest UI build pending | Home categories, food cards, text search, category filter, food details, add-ons, and inline Home-card quantity controls that show − / quantity / + after adding |
-| Cart & Checkout | Implemented; latest build/device check pending | Local cart, totals, GST, delivery fee, order placement, saved-address selection and CRUD, default selection, and optional map pins; Checkout no longer has a current-location refresh button |
-| Orders | Manually verified | Customer order placement, Staff kitchen queue visibility, status updates, and customer tracking tested |
-| Staff Panel | Manually verified | Staff login and Kitchen queue tested; test order appeared and could be progressed |
-| Admin Panel | Manually verified | Admin login and food editing tested; food update synced to Firestore after rules were published |
-| Firebase Wiring | Partially verified | Customer/Auth profiles, menu writes, order flow, and published Firestore rules exercised; image upload and broader rule coverage still need verification |
-| Staff New-Order Alert | Accept/Reject implemented; device test pending | Staff FCM token registration, high-priority order-created push function, looping alarm, and Accept/Reject actions are implemented; `notifyStaffOfNewOrder` is deployed to Firebase |
-| Delivery Location | Implemented; physical-device test pending | Address editor supports current-location capture and an in-app map picker with a fixed center pin, current-location dot, and recenter control. Coordinates are saved with the address and order; Staff can open Google Maps directions when an order is Ready |
-| Saved Delivery Addresses | Implemented; physical-device test pending | Customer can view, add, edit, delete, select, and set a default Home/Work/Hotel/Other address; addresses are stored on the customer's profile |
-| Local Sample Mode | Implemented | Sample Indian menu, demo orders and sample profiles |
-| Build Artifacts | Rebuild pending | A previous debug APK exists, but it predates the latest Checkout, menu-card quantity, and Android-test source edits; the release APK is not current |
-| Automated Tests | Source fixes made; compile pending | Android UI/repository test code was updated for saved-address checkout and required first-customer address creation; latest Android test compilation has not yet been verified |
+| Android app and navigation | Implemented | Kotlin/XML, Material 3 styling, MVVM repositories, single activity, role-based screens, and customer tabs |
+| Customer menu | Source implemented; latest device check pending | Nearby outlet menu, category sections, name/description/category search, veg/non-veg and rating/availability/price filters, price/rating/popularity sorting, quick filters, and order-history recommendations |
+| Outlet menus and photos | Source implemented; Firebase publish/device check pending | Separate vegetarian menus for New Ashok Nagar and Siddharth Vihar, Half/Full options, branch availability, compressed/cached dish images |
+| Combined Cart & Checkout | Source implemented; device check pending | One screen with selected address/type, estimated delivery, editable cart items, payment choices, bill details, and a fixed proceed button |
+| Offers and billing | Source implemented; deploy/device check pending | Above ₹299 free delivery; above ₹399 10% off; above ₹999 20% off. Percentage offers are exclusive, free delivery stacks, savings and progress are shown, and discounted totals are saved with orders |
+| Cashfree | Earlier sandbox flow manually completed; payment verification and kitchen-queue fixes deployed; current end-to-end recheck pending | UPI Intent, hosted card checkout, server-side amount/method verification, signed webhook reconciliation, and retryable payment status |
+| Customer order flow | Source implemented; latest device check pending | Confirmation, kitchen status timeline, customer order-status notifications, staff rejection reason, estimated arrival, and order history |
+| Order security | Source hardened; deploy and cloud check pending | An authenticated callable validates prices, branch availability, stock, delivery range, and totals before creating an order; Firestore blocks direct client order creation and constrains staff status transitions |
+| Staff and Admin | Implemented; device checks pending | Kitchen queue, accept/reject and status actions; food/category/branch/inventory/people/payment/feedback management. Admin Orders is read-only |
+| Web portal order handling and KOT printing | Planned; not implemented in this Android project | Web kitchen staff should accept/reject orders for their assigned outlet and print a KOT from the same Firebase order records. Rejecting must require a reason; status and reason should sync to Android order tracking. Print fields: order/bill number, customer name/contact, delivery address, items and quantities, bill total, and payment status. |
+| Delivery and addresses | Source implemented; physical-device check pending | Saved Home/Office/Hotel/Other addresses, map pins, 5 km outlet radius, 12-minute average prep plus approximate distance-based travel time |
+| Responsive system bars | Source implemented; device check pending | Edge-to-edge layout reserves display cutouts, status/navigation bars, gesture areas, three-button navigation, and IME space for screen actions |
+| Firebase scaling | Source configured; deploy and traffic tuning pending | Functions v2 auto-scaling with concurrency 40 and up to 20 instances per function; Firestore and Cloud Functions distribute service requests |
+| Inventory | User-confirmed working | Branch stock, low-stock warnings, stock deduction on order acceptance |
+| Play Store release | Not ready | Release Kotlin compilation succeeds. Release packaging is gated until the permanent package ID, matching Firebase/Maps configuration, and upload signing key are configured; Play Console declarations and testing track remain |
 
-### Manual Verification Completed
+### Previously Manually Verified
 
-The customer flow was exercised with Firebase Phone Authentication: OTP sign-in, profile save, Home access, and another customer sign-in. Staff and Admin email/password accounts were created with matching `users/{UID}` profiles and the expected roles, and both role-specific screens opened successfully.
-
-The Admin edited a food item and confirmed the update appeared in Firestore after publishing rules that allow Admin writes to `foods`. A customer test order appeared in the Staff Kitchen queue; Staff advanced its status and the customer tracking view reflected the change. The new-order Cloud Function is deployed and visible in Firebase. Earlier app builds included Staff Accept/Reject, saved address management, Google Maps pin selection, and a Staff directions action available from Ready onward. Recent Checkout, inline menu quantity, and Android-test updates have not yet been rebuilt or verified. The Maps key and map flow, address deletion, and directions still need physical-device verification. Staff can accept or reject an incoming order from its detail screen or the ongoing ringing notification; alarm behavior still needs device testing. The earlier unsigned release APK predates these changes.
-
-These are manual happy-path checks, not a full QA or security audit. Real SMS delivery can depend on Firebase configuration, phone number, device, and carrier. The unsigned release APK is not ready for direct installation or Play Store upload.
+Firebase customer OTP/profile flow, Staff/Admin role routing, menu publishing, a customer order appearing in the kitchen queue, order status updates, Cashfree sandbox payment and order confirmation, and the Admin inventory flow have been exercised in earlier sessions. These checks predate the latest offer, checkout, layout-inset, and scaling edits. They do not verify the current build, live Firebase configuration, production payment readiness, or device compatibility.
 
 ### Remaining Work
 
-| Item | Status |
+| Item | Next action |
 |---|---|
-| Broader unit, UI, and Firebase integration testing | Not completed; only manual MVP flows were checked in this session |
-| Latest Android test compilation and debug APK | Pending; recent stale test references and a required delivery-address argument were corrected in test sources, but compilation has not been rerun |
-| Home-card quantity control | Implemented in source; rebuild and device check pending |
-| Firebase Storage food-image upload | Not verified end to end |
-| Local/deployed Firestore rules consistency | Review and synchronize before deploying rules from the repository |
-| Staff Accept/Reject and background order alert | Install the updated APK on a Staff phone, allow notifications, and verify that Accept changes the order to Preparing, Reject changes it to Rejected, and the alarm stops after a successful response while the app is foregrounded and backgrounded |
-| Delivery coordinates and route | Pin an address, place a test order, confirm latitude/longitude were saved, mark the order Ready, and verify **Get me to the location** opens the correct Google Maps route |
-| Saved addresses | Add several addresses, view each card, edit one, delete one, set/change the default, select addresses for orders, and confirm persistence after signing out and back in |
-| Signed release APK | Optional for now; only needed if a formal release build is wanted. The latest source changes do not yet have a rebuilt APK |
-| Play Store publishing | Deferred; not planned for now |
-| Online payments, push notifications, live delivery map, offers/coupons/loyalty, multi-restaurant support and analytics | Not implemented |
+| Current app build and device check | Rebuild/install and inspect Home, combined checkout, offer thresholds, order tracking, Staff and Admin screens |
+| Navigation compatibility | Check a small phone, a larger phone, gesture navigation and three-button navigation; verify bottom actions and keyboard do not cover controls |
+| Online payment with offers | Recheck sandbox UPI/card at totals below/above each threshold; the latest pricing/session callable still needs deployment if its source changed |
+| Firebase scaling | Deploy functions, watch Cloud Functions/Run concurrency, instance counts, errors and 429s during real traffic; tune the 20-instance cap to observed demand and budget |
+| Web portal order/KOT integration | Implement in the separate Fursat Restaurants web portal using the shared Firebase order data; restrict accept/reject to authorized kitchen staff assigned to the order's outlet, keep Admin Orders read-only, and provide a printer-friendly KOT using the fields listed above |
+| Branch/menu rollout | Publish both outlet menus and verify live branch pins, assignments, availability, stock, and alerts |
+| Broader quality checks | Compile/run UI and repository tests; verify Storage uploads, saved-address CRUD, notification/alert behavior, delivery radius, and map directions |
+| Cashfree production | Complete merchant approval and configure live credentials only after Cashfree onboarding is approved |
+| Play Store | Choose the permanent application ID, register it in Firebase and restrict the Maps key to that ID and signing certificate, configure the upload key, generate a signed AAB, and complete Play Console setup and required testing |
 
 ## Project Overview
 
@@ -59,7 +50,7 @@ The application's purpose is to make restaurant ordering simple for customers an
 
 - **Customers:** Browse the menu, place and track orders, view order history, and rate completed orders.
 - **Staff/Kitchen:** Process orders in one shared queue and advance them through the preparation lifecycle.
-- **Administrators:** Manage food, categories, order data, people, payment records, and customer feedback.
+- **Administrators:** Manage food, categories, branches, inventory, people, payment records, and customer feedback; view orders without changing their status.
 
 ## Tech Stack
 
@@ -112,7 +103,7 @@ Their Firestore profile must have:
 
 `role = ADMIN`
 
-After successful authentication and role verification, administrators can access the admin dashboard and manage food items, categories, orders, customers, staff, payment information, and feedback.
+After successful authentication and role verification, administrators can access the admin dashboard and manage food items, categories, customers, staff, payment information, and feedback. Admin Orders is a read-only list; kitchen staff control order status from the kitchen queue.
 
 ## Customer Workflow
 
@@ -127,8 +118,9 @@ Splash
 → Select Food
 → Food Details
 → Customize & Add to Cart
-→ Cart
-→ Checkout
+→ Combined Cart & Checkout
+→ Select saved address and payment method
+→ Review offers and bill total
 → Place Order
 → Order Confirmation
 → Order Tracking
@@ -146,7 +138,7 @@ Received
 → Delivered
 ```
 
-Customers can see the active state through a progress indicator. Staff advance orders one state at a time; administrators can correct an order status when operationally necessary.
+Customers can see the active state through a progress indicator. Staff advance orders one state at a time. Admins can review orders but do not have a Change Status action.
 
 ## Authentication
 
@@ -290,25 +282,28 @@ The Firestore document ID should match the corresponding Firebase Authentication
 - Mobile number and OTP authentication.
 - New-customer profile creation.
 - Browse restaurant food and categories.
-- Filter the visible menu by category.
+- See only the nearest outlet's menu, grouped by category with horizontal/vertical previews and View all.
 - Search food by name.
 - Food cards with image, description, price, and rating.
 - Home food cards switch from **Add** to inline **− / quantity / +** controls after adding; Food Details also supports quantity controls and optional add-ons.
 - Home-card quantity changes update the visible count without a success toast; unavailable-item and other critical errors remain visible.
 - Local cart persistence.
 - Item quantity updates and removal confirmation.
-- Checkout with customer details and delivery address.
-- Order summary, GST, delivery charge, and total.
-- Pay-on-delivery checkout.
+- Combined cart and checkout screen with editable dishes, selected address and address type, delivery estimate, payment selection, offer progress, and bill total.
+- Checkout requires a saved map pin and checks the selected outlet's configured delivery radius.
+- Automatic offers: free delivery above ₹299; 10% off above ₹399; 20% off above ₹999. Only the highest eligible percentage offer applies; free delivery stacks with it.
+- Order bill shows subtotal, discount, GST, delivery charge/savings, and final total. GST is calculated on the discounted subtotal.
+- Cash on delivery and Cashfree UPI/card checkout.
 - Order confirmation with an order ID.
 - Active and past order history.
 - Order-status tracking.
+- Arrival estimate uses a fixed 12-minute average preparation time plus approximate distance-based travel time; live traffic is not included.
 - One-to-five-star rating.
 - Optional private feedback for delivered orders.
 - Profile information and saved address.
 - Logout.
 
-Advanced filters, favourites, and recommendations remain future enhancements.
+Promo codes and loyalty points remain future enhancements.
 
 ## Staff / Kitchen Workflow
 
@@ -336,13 +331,21 @@ The staff queue is shared across the kitchen so staff members see the relevant r
 
 ### New-Order Sound Alert
 
-The Android client registers a Staff device's FCM token in `users/{UID}.staffFcmTokens` after notification permission is granted. The `firebase/functions` Cloud Function watches for new `orders/{orderId}` documents and sends a high-priority data message to users whose role is `STAFF`. The Android app starts a foreground media-playback service that loops the device's default alarm tone. The ongoing notification and Staff order detail screen both provide **Accept** and **Reject** actions while an order is still `RECEIVED`. Accept changes the order to `PREPARING`; Reject changes it to `REJECTED`, which is shown to the customer. The alarm continues until the response succeeds, then stops when no other incoming orders are pending.
+The Android client registers a Staff device's FCM token in `users/{UID}.orderAlertFcmTokens` after notification permission is granted. The `firebase/functions` Cloud Function watches for new `orders/{orderId}` documents and sends a high-priority data message to users whose role is `STAFF`. The Android app starts a foreground media-playback service that loops the device's default alarm tone. The ongoing notification and Staff order detail screen both provide **Accept** and **Reject** actions while an order is still `RECEIVED`. Accept changes the order to `PREPARING`; Reject changes it to `REJECTED`, which is shown to the customer. The alarm continues until the response succeeds, then stops when no other incoming orders are pending.
+
+Customers with Android app notifications enabled can receive order-status notifications that open the relevant tracking screen. The app registers a customer notification token only while Android notifications are enabled and removes it when the customer turns notifications off in system settings.
 
 ### Customer Delivery Location
 
 Customers can save multiple addresses labelled **Home**, **Work**, **Hotel**, or **Other**, select one for an order, edit it, and choose a default. The list is stored in `users/{UID}.savedAddresses` as address maps with label, recipient, phone, street, area, apartment, postal code, city, state, delivery instructions, default flag, and optional latitude/longitude. A legacy `users/{UID}.address` is offered as a temporary Home address; saving it into the address book migrates it into the saved-address list. In the full-page address editor, customers can use **Use current location** to capture GPS and attempt reverse geocoding, or open **Pin address on map**. The map shows the device location as a blue dot and keeps a fixed pin at the map center; panning moves the selected point, and the recenter control returns to the device location. Checkout uses the selected saved address and no longer offers a separate location-refresh action that could replace its saved pin. The app saves `deliveryLatitude` and `deliveryLongitude` on both the address and the order. This is a one-time location capture, not continuous tracking. Staff can open the order's saved coordinates in Google Maps directions. This MVP has no separate Driver role or driver app yet, so navigation is currently available from the Staff order screen. Physical-phone verification of permission, reverse geocoding, saved coordinates, and routing remains pending.
 
 The `notifyStaffOfNewOrder` Cloud Function is deployed to the `fursat-restaurants` project in `asia-south2` using Node.js 22. Each Staff device must install the updated app, sign in, allow notifications, and keep its alarm volume audible. Android force-stop, device-specific battery controls, Do Not Disturb, or a muted alarm volume can prevent or silence alerts. Cloud Functions requires the Blaze plan; a one-day Artifact Registry cleanup policy is configured to remove old function images.
+
+### Delivery Radius and Arrival Estimate
+
+The New Ashok Nagar kitchen is configured at **Fursat Restaurant, D-223/11, Block D, New Ashok Nagar, New Delhi** (map point `28.595757, 77.309802`). Siddharth Vihar is configured at **PLOT NO.16 SECTOR 7, Makanpur, Siddharth Vihar, Indirapuram, Ghaziabad, Uttar Pradesh 201009** (map point `28.6556975, 77.4005398`). Each active branch has its own 5 km delivery radius. When Home opens, the app requests the device's current location and shows only the nearest outlet's menu; this one-time location is used on-device and is not saved to the profile. If permission is denied or location is unavailable, the menu falls back to the nearest branch for the saved default delivery address. Checkout independently uses the selected delivery address pin and checks that branch's delivery radius.
+
+The checkout estimate uses a fixed 12-minute average preparation time for every order, plus approximate travel time from the selected outlet to the address. Travel uses a road-distance multiplier and average urban speed; it does not use live traffic or Google route duration. The tracking screen shows an expected arrival time and countdown. When Staff marks an order Ready, arrival is recalculated from that time using the travel estimate.
 
 From the project root, install the Firebase CLI if needed, sign in, and deploy only this function:
 
@@ -360,7 +363,7 @@ Cloud Functions deployment requires the Firebase project to be on the Blaze plan
 4. The application verifies `role = ADMIN`.
 5. Admin opens the administration dashboard.
 6. Admin manages food items and categories.
-7. Admin reviews and manages orders.
+7. Admin reviews the read-only order list; Staff manage kitchen order statuses.
 8. Admin views customer and staff records.
 9. Admin reviews payment/order information.
 10. Admin reviews ratings and private feedback.
@@ -378,8 +381,7 @@ Cloud Functions deployment requires the Firebase project to be on the Blaze plan
 - In-app Map Pin Picker
 - Home / Food Menu
 - Food Details
-- Cart
-- Checkout
+- Combined Cart / Checkout
 - Order Confirmation
 - Order Tracking
 - Orders
@@ -441,6 +443,7 @@ Staff and administrator accounts are represented as `users` documents with their
 | `categoryId` | Reference to a category |
 | `imageUrl` | Firebase Storage or public image URL |
 | `available` | Availability flag |
+| `cookTimeMinutes` | Optional dish preparation estimate retained for menu data; customer delivery estimates currently use a fixed 12-minute preparation allowance |
 | `addons` | Optional selectable additions with prices |
 
 ### `orders/{orderId}`
@@ -457,14 +460,20 @@ Staff and administrator accounts are represented as `users` documents with their
 | `deliveryFee` | Delivery charge |
 | `total` | Final order total |
 | `status` | Current order status |
-| `paymentMethod` | MVP value: `Pay on delivery` |
+| `deliveryLatitude` / `deliveryLongitude` | Customer's saved delivery map pin |
+| `estimatedPrepMinutes` | Cooking estimate snapshot for the order |
+| `distanceKm` | Straight-line distance from the configured kitchen |
+| `estimatedDeliveryMinutes` | Approximate travel duration based on distance and configured assumptions |
+| `estimatedArrivalAt` | Estimated arrival timestamp, recalculated when Staff marks the order Ready |
+| `paymentMethod` | `Pay on delivery` or Cashfree online payment |
+| `paymentStatus` | Cashfree order payment state, such as `PAID` |
 | `createdAt` / `updatedAt` | Operational timestamps |
 | `rating` | Optional delivered-order rating |
 | `feedback` | Optional private customer feedback |
 
 ### Feedback, Payments, and Staff Views
 
-The MVP stores private feedback and payment method information on the related `orders` document. Dedicated `feedback`, `payments`, or `staff` collections can be introduced later if reporting, payment-provider reconciliation, or staffing requirements grow.
+The app stores private feedback and payment method/status information on the related `orders` document. Dedicated `feedback`, `payments`, or `staff` collections can be introduced later if reporting, payment-provider reconciliation, or staffing requirements grow.
 
 ## Project Architecture
 
@@ -503,6 +512,10 @@ Repositories provide a focused API for authentication, menu data, cart state, or
 - `OrderRepository` creates, observes, updates, and rates orders.
 - `ImageStore` stores food images locally in MVP mode or uploads them to Firebase Storage when configured.
 
+### Scaling and Traffic Distribution
+
+Cloud Firestore and Cloud Functions for Firebase are managed services. Firestore distributes database traffic; Functions v2 automatically scales instances and routes requests. `firebase/functions/index.js` sets a starting cap of 20 instances per function and concurrency of 40 requests per instance, with no minimum warm instances. This is a cost-conscious starting configuration, not a load test or a capacity guarantee. Each Function now writes a structured `function_execution` log with its name, outcome, and duration; HTTP handlers also include the response status. In Cloud Logging, filter on `jsonPayload.message="function_execution"` to review these events, then create log-based metrics and alerts for errors and elevated duration. Also watch Cloud Run instance counts, 429 responses, and Firebase/Google Cloud billing. Tune the cap to observed demand and budget. Source settings and telemetry take effect only after deploying the Functions.
+
 ## Navigation Flow
 
 The app uses one Navigation Component graph and one activity.
@@ -513,33 +526,36 @@ The app uses one Navigation Component graph and one activity.
 - Existing customers continue to Home.
 - New customers must enter their name and a complete delivery address before profile creation; the address is saved as the default Home address.
 - Staff and Admin users are routed according to their verified Firestore roles.
-- Customer bottom navigation provides access to Home, Orders, Cart, and Profile.
+- Customer bottom navigation provides access to Home, Cart/Checkout, and Profile. The Profile screen's **Your orders** shortcut opens order history.
 - Home opens Food Details.
-- Cart leads to Checkout.
+- The Cart tab opens the combined cart/checkout flow; customers can edit quantities and remove dishes before ordering.
 - Checkout creates an order and opens Order Confirmation.
 - Confirmation and Orders open Order Tracking.
 - Delivered orders can open Rating & Private Feedback.
-- Staff and Admin screens open their associated order-management details.
+- Staff screens open kitchen order details and status controls; Admin Orders opens a read-only order list.
 
 ## UI/UX Guidelines
 
-Fursat Restaurants follows a warm, contemporary restaurant visual language:
+Fursat Restaurants follows a warm, contemporary restaurant visual language inspired by its burgundy-and-cream design reference:
 
 - Warm cream/off-white application background.
-- Orange as the primary brand and CTA color.
+- Deep burgundy for the primary brand and calls to action, with soft blush surfaces and restrained gold accents.
 - Dark navy/near-black text for readability.
 - Rounded cards, inputs, controls, and image surfaces.
+- Short fade/slide screen transitions and a subtle press response on Home cards and category chips.
+- Customer bottom navigation keeps Orders inside Profile; the bar stays focused on Home, Cart, and Profile.
 - Large food photography where available.
 - Clear primary action buttons.
 - Consistent spacing, hierarchy, and typography.
-- Responsive layouts for common Android device sizes.
+- Scrollable layouts adapt to small and large phones, landscape cutouts, gesture navigation, three-button navigation, and the on-screen keyboard.
+- System-bar and display-cutout insets keep fixed bottom actions above gesture and navigation bars.
 - Explicit loading, empty, error, and success states.
 - Confirmation dialogs for destructive actions.
 
 ## Firebase Setup
 
 1. Create or select the Firebase project.
-2. Register the Android application using package name `com.example.fursatrestaurants`.
+2. For development, the current package name is `com.example.fursatrestaurants`. Choose the permanent Play Store application ID before release and register that exact ID as a separate Firebase Android app.
 3. Download `google-services.json`.
 4. Place it inside the `app/` directory.
 5. Enable Phone Authentication for customer login.
@@ -555,44 +571,70 @@ Fursat Restaurants follows a warm, contemporary restaurant visual language:
 
 When `google-services.json` is present, the Gradle configuration applies the Google Services plugin. Firebase remains optional so local development and sample-data demonstrations can run without a cloud project.
 
+## Release signing
+
+Release Kotlin compilation can be checked with `gradlew :app:compileReleaseKotlin`. Creating a release APK or App Bundle is intentionally blocked until the package ID is no longer the sample `com.example.*` ID and Firebase, Maps, and signing configuration are present.
+
+After choosing the permanent application ID and creating an Android upload key, copy `release-signing.properties.example` to the ignored root file `release-signing.properties`. Set `storeFile` to the upload keystore path and fill in `storePassword`, `keyAlias`, and `keyPassword`. Keep both the properties file and keystore out of version control, and back up the upload key securely. Configure the Maps key restriction for the final package ID and upload certificate SHA-1, and download a matching `app/google-services.json` before building.
+
+Then generate the Play upload bundle with `gradlew :app:bundleRelease`. The resulting bundle must still be reviewed and uploaded through Play Console; a successful local build does not complete policy declarations, testing requirements, or store review. New apps and updates currently need to target API 36 or higher for Google Play submission; this project targets API 37. [Google Play target API requirements](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en-en). Personal developer accounts created after November 13, 2023 may also need a closed test with at least 12 opted-in testers for 14 continuous days before production access. [Google Play testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en-en).
+
 ## Development Roadmap
 
-The core customer, Staff, Admin, cloud menu update, and order-status happy paths have been manually exercised. The Staff new-order alert function is deployed, and the app includes Accept/Reject actions and a ringing notification; this response flow and alarm behavior still need a device test with notification permission enabled. Checkout supports saved addresses with recipient choice, Home/Work/Hotel/Other labels, area/locality, full address, optional Google Maps link, and contact details. Customers can manage saved addresses from Profile or Checkout. Current-location lookup attempts reverse geocoding so the address text can be reviewed and corrected; Android geocoding depends on the device/network and can return no result, while map coordinates remain available. New customer signup requires city, area, and a complete delivery address and saves it as the default Home address. Latest source changes include inline Home-card quantity controls and updated Android test calls, but the latest sources have not been rebuilt; address-management and route flows still need physical-device/Firebase verification. Play Store publishing is currently deferred.
+The core customer, Staff, Admin, cloud menu update, and order-status happy paths have been manually exercised in earlier app versions; these checks predate some latest checkout, offer, layout-inset, and scaling changes. The Staff new-order alert function is deployed, and the app includes Accept/Reject actions and a ringing notification; this response flow and alarm behavior still need a device test with notification permission enabled. Checkout supports saved addresses with recipient choice, Home/Work/Hotel/Other labels, area/locality, full address, optional Google Maps link, and contact details. Customers can manage saved addresses from Profile or combined Cart/Checkout. Current-location lookup attempts reverse geocoding so the address text can be reviewed and corrected; Android geocoding depends on the device/network and can return no result, while map coordinates remain available. New customer signup requires city, area, and a complete delivery address and saves it as the default Home address. Android test sources have not been compiled or run, and the newest APK has not yet been installed for physical-device verification. Play Store publishing is currently deferred.
 
-The customer Profile screen groups order shortcuts, address book, payment settings, and account information. A dedicated My Addresses screen is shared between Profile and Checkout. Add/edit opens a full-page address editor with separate City and State fields, address details, recipient information, current-location capture, and manual pin selection in an in-app Google map. Customers can add or edit addresses in either flow, set a default, and select one for the current order; placed orders retain an address snapshot. Checkout shows the selected address card and leaves its saved map pin unchanged. Add a Google Maps key to the ignored root `maps-secrets.properties` file (`MAPS_API_KEY=...`) and enable Maps SDK for Android in Google Cloud before using the map picker. Restrict the key to the Android app package `com.example.fursatrestaurants` and the signing certificate SHA-1 used for the build. Address lookup/autocomplete is not configured. Payment settings accurately show Pay on Delivery as the available method; notification preferences open Android's app notification settings. About, privacy, help, and appearance currently show concise in-app information; a dedicated customer support channel and additional appearance modes are not configured.
+The customer Profile screen groups order shortcuts, address book, payment settings, and account information. The bottom of the Profile screen displays the app version name from Gradle (`1.1.0`; version code `2`). Update `versionName` in `app/build.gradle.kts` for a new displayed version. A dedicated My Addresses screen is shared between Profile and combined Cart/Checkout. Add/edit opens a full-page address editor with separate City and State fields, address details, recipient information, current-location capture, and manual pin selection in an in-app Google map. Customers can add or edit addresses, set a default, and select one for the current order; placed orders retain an address snapshot. Checkout shows only the selected address and its Home/Office/Hotel/Other tag. Add a Google Maps key to the ignored root `maps-secrets.properties` file (`MAPS_API_KEY=...`) and enable Maps SDK for Android before using the map picker. Restrict the key to the Android app package `com.example.fursatrestaurants` and the signing certificate SHA-1 used for the build. Address lookup/autocomplete is not configured. Payment settings include Cashfree online payment and Pay on Delivery; notification preferences open Android's app notification settings. About, privacy, help, and appearance currently show concise in-app information; a dedicated customer support channel and additional appearance modes are not configured.
+
+## Cashfree Payment Integration (Sandbox)
+
+- The Android checkout sends the proposed order to the authenticated `createOrder` callable in `asia-south2`. The backend checks current menu prices, branch availability, stock, delivery range, and totals, then writes a sanitized order with its payment state. Firestore rules block direct client order creation. Cashfree API credentials stay in Firebase Secrets and are not stored in the Android app.
+- Online checkout creates a `PAYMENT_PENDING` order record so Cashfree can verify the exact order and recover from an interrupted app return. Staff queues and alerts exclude it until the backend confirms a successful payment. A fully failed attempt is marked `paymentStatus = FAILED` and remains retryable; it is never sent to the kitchen. Pay on Delivery orders enter the queue as `RECEIVED` with `paymentStatus = UNPAID`.
+- `createCashfreePaymentSession` creates or reuses the Cashfree payment session. The app opens UPI Intent checkout for UPI or Cashfree hosted Web Checkout for cards.
+- After the Cashfree screen returns, the SDK callback and checkout resume path verify payment with the backend. The backend also accepts signed Cashfree webhooks and reads Cashfree's payment record to save the actual method (`UPI`, `Card`, etc.). Only a verified `PAID` order transitions to `RECEIVED` and triggers the kitchen alert. COD remains `UNPAID`; online orders show `PAID` after verification.
+- A confirmed payment opens Order Confirmation and tracking. Pending payment remains pending and can be checked again; failed/cancelled payment does not become a confirmed kitchen order. Staff rejection is shown in the tracking timeline with its rejection reason.
+- Firebase secret names are `CASHFREE_APP_ID` and `CASHFREE_CLIENT_SECRET`; values must never be committed or pasted into documentation. `CASHFREE_ENVIRONMENT` defaults to `SANDBOX`. Keep it there until Cashfree approves production activation.
+- Current checkout totals include automatic offers. Deploy both `firebase/functions/index.js` and `firebase/firestore.rules` before testing cloud order placement or online payments so the server validation, order permissions, and app totals use the same rules.
+- The emulator uses Firebase App Check's debug provider. Register its debug token once in Firebase Console → App Check → Android app → Manage debug tokens. Keep that token private and out of release builds. Release builds use Play Integrity.
+- Sandbox payment was manually tested. Emulator UPI Intent requires a compatible UPI app; when none is installed, use hosted card checkout for sandbox testing or test intent on a supported physical device.
+- Production is deferred. Cashfree onboarding/merchant approval and live API credentials are not complete. The selected Cashfree App onboarding flow asked for a live HTTPS app-store listing. Do not use fake listing links or production keys before approval.
 
 ### Remaining Milestones
 
-1. Install the updated APK on a Staff device, allow notifications, and test `notifyStaffOfNewOrder` with the app in foreground, background, and screen-off states; verify Accept/Reject updates and that sound stops only after a successful response.
-2. Verify first-time customer signup blocks continuation until city, area, and complete address are entered, and confirms the default Home address is stored.
-3. Install the rebuilt APK and verify tap-to-place pin selection, current-location results, and reverse-geocoded fields on a physical phone.
-4. Add, view, edit, and delete multiple addresses, including recipient choice and Google Maps link; verify persistence after sign-out/sign-in and check that marking an order Ready reveals **Get me to the location** and opens directions to its pin/address.
-5. Rebuild and compile the updated Android test sources; then verify inline menu quantity controls, Checkout address selection, address CRUD, and order routing on a physical device.
-6. Expand unit and UI coverage for authentication, checkout, order status, and role access; verify Firebase Storage image upload on another device.
-7. Keep the repository's Firestore rules synchronized with the rules currently published in Firebase Console; validate access for each role before any future rules deployment.
-8. Continue testing the debug APK on target phones. Create a signed release only if broader distribution is needed; Play Store publishing is deferred.
+See **Progress Status → Remaining Work** above for the current device checks, offer/payment deployment, scaling monitoring, outlet rollout, and Play Store preparation tasks.
+
+### Branches, Menus, and Inventory (Implemented; Cloud Rules Verification Pending)
+
+- The customer app resolves the nearest outlet once when Home is first opened for the current app session. Returning from Cart reuses that outlet and keeps the menu ready; reopening the app starts a fresh location lookup.
+- The customer Home menu shows only dishes assigned to the outlet nearest the current phone location. If location permission is denied/unavailable, it falls back to the saved default address pin. Checkout selects the order branch from the delivery address pin, checks only that branch's configured radius, and does not fall back to a farther branch.
+- New Ashok Nagar and Siddharth Vihar are configured as active branches with separate 5 km delivery radii. If the Siddharth Vihar Firestore record already existed as paused, update and save it in Admin → Branches; local defaults do not overwrite existing cloud records.
+- Admins can assign Staff accounts to a branch. Staff order queues and new-order alerts are scoped to that branch. Update/deploy the Firebase Function in `firebase/functions/index.js` for branch-specific background alerts.
+- Web portal order acceptance/rejection and KOT printing have been requested but are not implemented in this Android repository. The web portal should use the same Firebase orders as Android so kitchen status and rejection reasons appear in Android tracking. Admin Orders stays read-only; only authorized kitchen staff assigned to the order's branch can accept or reject it. KOT print content should include order/bill number, customer name/contact, delivery address, items with quantities, bill total, and payment status. Use a printer-friendly layout and the browser print dialog; web source and deployment are tracked separately from this Android repository.
+- Admins can select which branches carry each dish. The customer menu shows dishes for the branch serving the default saved address.
+- Admins and assigned Staff can maintain branch-level portions and low-stock thresholds in Inventory. Admin can use **Set random starting stock** to replace the counts for all dishes assigned to active branches with random values from 6–20 and set their low-stock threshold to 5; the action also marks those branch dishes available on the customer menu. Existing counts are replaced only after confirming the dialog. Inventory highlights items at or below the threshold. A tracked dish is hidden from that branch's customer menu at zero stock, and tracked portions are deducted when Staff accepts an order. Dishes without a stock record remain untracked/unlimited.
+- The latest local `firebase/firestore.rules` allows assigned Staff to read a missing stock document only when its ID belongs to their branch. Publish the current rules before testing staff Accept/Reject and cloud inventory updates. Assign existing Staff accounts to a branch; an unassigned account has no branch queue. Confirm each branch's saved pin and radius in Admin → Branches before testing delivery boundaries.
+- Inventory currently tracks sellable portions per dish, not raw ingredient quantities or recipes. Live Firebase rule deployment, Function deployment, two-branch device verification, and broader automated tests remain pending.
 
 ## Future Improvements
 
-- Online payments and payment status reconciliation.
-- Push notifications for order-status updates.
+- Production Cashfree activation after merchant approval and live credential setup.
+- Rich customer notification preferences and notification-delivery analytics.
 - Live delivery tracking with courier location sharing.
-- Advanced search and richer filters.
-- Favourites and personalized recommendations.
-- Offers, coupons, loyalty points, and referral programs.
+- Promo codes, loyalty points, and referral programs (automatic threshold offers are implemented in source).
+- Sales analytics and scale testing under measured traffic.
 - Restaurant and sales analytics.
-- Multiple restaurant locations and multi-restaurant ordering.
+- Multi-restaurant ordering across separate restaurant brands.
 - Delivery-partner assignment and delivery operations.
-- Inventory-aware availability and scheduled ordering.
+- Ingredient-level inventory and scheduled ordering.
 - Accessibility and localization.
 - Expanded automated test coverage.
 
 ## MVP Notes
 
 - Prices are displayed in INR.
-- The MVP checkout uses Pay on delivery.
+- Checkout supports Pay on Delivery and Cashfree sandbox online payments; real customer charges are not enabled.
 - GST is calculated at 5%.
-- A delivery fee is applied to non-empty carts.
+- Delivery costs ₹30 at food subtotals up to ₹299; delivery is free above ₹299.
+- Flat 10% off applies above ₹399 and flat 20% off above ₹999; only the highest eligible percentage discount applies. Free delivery stacks with the discount.
 - The cart is device-local.
 - Sample data supplies a menu and sample role profiles before Firebase data is available. Authentication behavior in local mode may differ from Firebase-backed authentication.
 - Without `app/google-services.json`, the app runs in local sample mode.
@@ -605,5 +647,5 @@ The customer Profile screen groups order shortcuts, address book, payment settin
 - Customer profile creation was manually checked in Firestore for the tested account; this does not replace broader account and security testing.
 - Real SMS delivery depends on Firebase Phone Authentication configuration and the SMS region policy.
 - The published console rules were exercised for the tested Admin menu update and customer/Staff order flow; review local-versus-console rules before a future rules deployment.
-- The current debug APK is for testing. The release APK is unsigned; Play Store publishing is not part of the current plan.
+- Debug builds are for testing. A signed release App Bundle has not been prepared; Play Store release remains deferred.
     

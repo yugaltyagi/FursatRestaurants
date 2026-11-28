@@ -13,8 +13,32 @@ service cloud.firestore {
     function isStaffOrAdmin() {
       return signedIn() && (role() == 'STAFF' || role() == 'ADMIN');
     }
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function staffBranchId() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId;
+    }
+    function staffForBranch(branchId) {
+      return hasProfile() && role() == 'STAFF' && staffBranchId() == branchId;
+    }
+    function staffCanReadMissingStock(stockId) {
+      return hasProfile()
+        && role() == 'STAFF'
+        && staffBranchId() is string
+        && stockId.matches('^' + staffBranchId() + '_.*$')
+        && !exists(/databases/$(database)/documents/inventory/$(stockId));
+    }
     function changedOnly(keys) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function validStaffStatusTransition() {
+      let from = resource.data.status;
+      let to = request.resource.data.status;
+      return (from == 'RECEIVED' && to in ['PREPARING', 'REJECTED'])
+        || (from == 'PREPARING' && to == 'READY')
+        || (from == 'READY' && to == 'OUT_FOR_DELIVERY')
+        || (from == 'OUT_FOR_DELIVERY' && to == 'DELIVERED');
     }
 
     match /users/{userId} {
@@ -25,7 +49,24 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (signedIn()
           && request.auth.uid == userId
-          && request.resource.data.role == resource.data.role);
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.get('branchId', '') == resource.data.get('branchId', '')
+          && changedOnly(['name', 'phone', 'address', 'savedAddresses']))
+        || (signedIn()
+          && request.auth.uid == userId
+          && resource.data.role in ['STAFF', 'ADMIN']
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.get('branchId', '') == resource.data.get('branchId', '')
+          && changedOnly(['orderAlertFcmTokens'])
+          && request.resource.data.orderAlertFcmTokens is list
+          && request.resource.data.orderAlertFcmTokens.size() <= 20)
+        || (signedIn()
+          && request.auth.uid == userId
+          && resource.data.role == 'CUSTOMER'
+          && request.resource.data.role == resource.data.role
+          && changedOnly(['customerOrderFcmTokens'])
+          && request.resource.data.customerOrderFcmTokens is list
+          && request.resource.data.customerOrderFcmTokens.size() <= 20);
     }
 
     match /foods/{id} {
@@ -38,18 +79,54 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /branches/{branchId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /inventory/{stockId} {
+      allow read: if isAdmin()
+        || staffForBranch(resource.data.branchId)
+        || staffCanReadMissingStock(stockId);
+      allow create: if isAdmin() || staffForBranch(request.resource.data.branchId);
+      allow update: if (isAdmin() || staffForBranch(resource.data.branchId))
+        && request.resource.data.branchId == resource.data.branchId
+        && request.resource.data.foodId == resource.data.foodId
+        && request.resource.data.availablePortions is int
+        && request.resource.data.availablePortions >= 0
+        && request.resource.data.lowStockThreshold is int
+        && request.resource.data.lowStockThreshold >= 0;
+      allow delete: if isAdmin() || staffForBranch(resource.data.branchId);
+    }
+
+    match /branchMenuAvailability/{availabilityId} {
+      allow read: if signedIn();
+      allow create: if isAdmin() || staffForBranch(request.resource.data.branchId);
+      allow update: if (isAdmin() || staffForBranch(resource.data.branchId))
+        && request.resource.data.branchId == resource.data.branchId
+        && request.resource.data.foodId == resource.data.foodId
+        && request.resource.data.available is bool;
+      allow delete: if isAdmin() || staffForBranch(resource.data.branchId);
+    }
+
     match /orders/{id} {
-      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isStaffOrAdmin());
-      allow create: if signedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'RECEIVED'
-        && request.resource.data.items is list
-        && request.resource.data.items.size() > 0
-        && request.resource.data.total is number
-        && request.resource.data.total > 0
-        && !('rating' in request.resource.data);
-      allow update: if isAdmin()
-        || (isStaffOrAdmin() && changedOnly(['status', 'updatedAt']))
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin() || staffForBranch(resource.data.branchId));
+      // Orders are created by the authenticated callable after it checks prices,
+      // delivery range, and payment state using trusted menu data.
+      allow create: if false;
+      allow update: if (staffForBranch(resource.data.branchId)
+          && changedOnly(['status', 'updatedAt', 'estimatedArrivalAt', 'rejectionReason'])
+          && validStaffStatusTransition()
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['estimatedArrivalAt'])
+            || (request.resource.data.status == 'READY'
+              && request.resource.data.estimatedArrivalAt is number))
+          && (request.resource.data.status != 'REJECTED'
+            || ('rejectionReason' in request.resource.data
+              && request.resource.data.rejectionReason is string
+              && request.resource.data.rejectionReason.size() > 0
+              && request.resource.data.rejectionReason.size() <= 200))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['rejectionReason'])
+            || request.resource.data.status == 'REJECTED'))
         || (signedIn()
           && resource.data.userId == request.auth.uid
           && resource.data.status == 'DELIVERED'
@@ -57,8 +134,11 @@ service cloud.firestore {
           && changedOnly(['rating', 'feedback', 'updatedAt'])
           && request.resource.data.rating is int
           && request.resource.data.rating >= 1
-          && request.resource.data.rating <= 5);
-      allow delete: if isAdmin();
+          && request.resource.data.rating <= 5
+          && (!('feedback' in request.resource.data)
+            || (request.resource.data.feedback is string
+              && request.resource.data.feedback.size() <= 1000)));
+      allow delete: if false;
     }
   }
 }
