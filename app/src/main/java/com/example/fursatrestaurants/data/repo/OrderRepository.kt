@@ -15,6 +15,7 @@ import com.example.fursatrestaurants.util.newOrderId
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -162,12 +163,29 @@ class OrderRepository(
         )
         if (FirebaseGate.ready) {
             try {
+                // A locally restored profile is not proof that Firebase still has a
+                // usable credential. Refresh it before the callable so devices with
+                // stale cached ID tokens fail here with a clear sign-in message.
+                val firebaseUser = FirebaseAuth.getInstance().currentUser
+                    ?: return Result.failure(IllegalStateException("Your sign-in has expired. Sign in again, then retry."))
+                if (firebaseUser.uid != user.id) {
+                    return Result.failure(IllegalStateException("Your account session is out of date. Sign out and sign in again."))
+                }
+                try {
+                    firebaseUser.getIdToken(true).remote()
+                } catch (error: Exception) {
+                    return Result.failure(IllegalStateException(
+                        "Could not refresh the Firebase sign-in token: ${error.message ?: error.javaClass.simpleName}",
+                        error,
+                    ))
+                }
                 FirebaseFunctions.getInstance("asia-south2")
                     .getHttpsCallable("createOrder")
                     .call(mapOf("orderId" to order.id, "order" to order.toMap()))
                     .remote()
             } catch (error: Exception) {
-                return Result.failure(IllegalStateException(error.message ?: "Could not place the order. Check your connection."))
+                val message = "Order request failed: ${error.message ?: error.javaClass.simpleName}"
+                return Result.failure(IllegalStateException(message, error))
             }
         }
         pendingOrderSignature = null

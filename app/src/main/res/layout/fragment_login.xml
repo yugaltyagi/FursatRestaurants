@@ -13,11 +13,11 @@
         android:padding="24dp">
 
         <ImageView
-            android:layout_width="72dp"
-            android:layout_height="72dp"
-            android:layout_marginTop="12dp"
+            android:layout_width="120dp"
+            android:layout_height="120dp"
             android:contentDescription="@string/cd_logo"
-            android:src="@drawable/ic_logo" />
+            android:scaleType="fitCenter"
+            android:src="@drawable/fursat_logo" />
 
         <TextView
             style="@style/TextAppearance.Fursat.ScreenTitle"

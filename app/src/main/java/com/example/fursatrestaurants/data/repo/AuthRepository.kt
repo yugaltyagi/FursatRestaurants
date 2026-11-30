@@ -609,7 +609,7 @@ sealed interface PhoneSignIn {
 sealed interface OtpEvent {
     data class CodeSent(val phone: String) : OtpEvent
     data class AutoVerified(val result: PhoneSignIn) : OtpEvent
-    data class Failed(val message: String) : OtpEvent
+    data class Failed(val message: String, val rateLimited: Boolean = false) : OtpEvent
 }
 
 class AuthRepository(
@@ -792,7 +792,9 @@ class AuthRepository(
                 override fun onVerificationFailed(error: FirebaseException) {
                     _otpEvents.tryEmit(
                         OtpEvent.Failed(
-                            describe(error, "Could not send the code")
+                            describe(error, "Could not send the code"),
+                            rateLimited = error is FirebaseTooManyRequestsException ||
+                                (error is FirebaseAuthException && error.errorCode == "ERROR_QUOTA_EXCEEDED"),
                         )
                     )
                 }
@@ -826,7 +828,9 @@ class AuthRepository(
         } catch (error: Exception) {
             _otpEvents.tryEmit(
                 OtpEvent.Failed(
-                    describe(error, "Could not send the code")
+                    describe(error, "Could not send the code"),
+                    rateLimited = error is FirebaseTooManyRequestsException ||
+                        (error is FirebaseAuthException && error.errorCode == "ERROR_QUOTA_EXCEEDED"),
                 )
             )
         }
@@ -1683,6 +1687,11 @@ class AuthRepository(
         error is FirebaseAuthException &&
                 error.message.orEmpty().contains("region", ignoreCase = true) ->
             SMS_REGION_BLOCKED
+
+        error is FirebaseAuthException &&
+                (error.errorCode == "ERROR_MISSING_CLIENT_IDENTIFIER" ||
+                    error.message.orEmpty().contains("missing a valid app identifier", ignoreCase = true)) ->
+            "Firebase app verification is not configured. Check the app's package ID and register this build's SHA-1 and SHA-256 fingerprints in Firebase Console."
 
         error is FirebaseAuthException &&
                 error.message.orEmpty().contains("certificate hash", ignoreCase = true) ->

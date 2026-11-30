@@ -102,7 +102,7 @@ class CustomerFlowTest {
             seeText("Added to cart")
             tap(withId(R.id.backButton))
 
-            tap(withId(R.id.cartFragment))
+            tap(withId(R.id.viewCartButton))
             waitFor(allOf(withId(R.id.itemName), withText("Butter Chicken")))
             waitFor(allOf(withId(R.id.itemAddons), withText("Extra butter")))
             waitFor(allOf(withId(R.id.quantityValue), withText("2")))
@@ -138,20 +138,15 @@ class CustomerFlowTest {
             openOrdersFromProfile()
             waitFor(withText("Current"))
             waitFor(allOf(withId(R.id.items), withText("2 × Butter Chicken")))
-            tap(withId(R.id.cartFragment))
-            seeText("Your cart is empty")
+            onView(withId(R.id.viewCartButton)).check(matches(not(isDisplayed())))
         }
     }
 
     @Test
-    fun emptyCartStateAndBrowseButton() {
+    fun cartButtonIsHiddenWhenEmpty() {
         launch().use {
             loginCustomer()
-            tap(withId(R.id.cartFragment))
-            seeText("Your cart is empty")
-            onView(withId(R.id.checkoutButton)).check(matches(not(isDisplayed())))
-            tap(withId(R.id.browseButton))
-            seeText("Hello, Aarav")
+            onView(withId(R.id.viewCartButton)).check(matches(not(isDisplayed())))
         }
     }
 
@@ -160,7 +155,7 @@ class CustomerFlowTest {
         launch().use {
             loginCustomer()
             addFromHome("Masala Chai")
-            tap(withId(R.id.cartFragment))
+            tap(withId(R.id.viewCartButton))
             waitFor(allOf(withId(R.id.itemName), withText("Masala Chai")))
             tap(withId(R.id.removeButton))
             seeText("Remove Masala Chai from your cart?")
@@ -192,7 +187,7 @@ class CustomerFlowTest {
         launch().use {
             loginCustomer()
             addFromHome("Masala Chai")
-            tap(withId(R.id.cartFragment))
+            tap(withId(R.id.viewCartButton))
             tap(withId(R.id.checkoutButton))
             waitFor(allOf(withId(R.id.addressText), withText(DemoAccounts.ADDRESS)))
             waitFor(withId(R.id.placeOrderButton))
@@ -246,7 +241,7 @@ class CustomerFlowTest {
     fun profileShowsDetailsAndAddressBook() {
         launch().use {
             loginCustomer()
-            tap(withId(R.id.profileFragment))
+            tap(withId(R.id.profileAvatar))
             waitFor(allOf(withId(R.id.displayName), withText("Aarav Mehta")))
             waitFor(allOf(withId(R.id.displayEmail), withText("customer@fursat.com")))
             tap(withId(R.id.addressBookRow))
@@ -258,7 +253,7 @@ class CustomerFlowTest {
     fun savedAddressPrefillsCheckout() {
         launch().use {
             loginCustomer()
-            tap(withId(R.id.profileFragment))
+            tap(withId(R.id.profileAvatar))
             tap(withId(R.id.addressBookRow))
             tap(withId(R.id.addAddressButton))
             type(R.id.streetAddressInput, "12, MG Road")
@@ -267,9 +262,10 @@ class CustomerFlowTest {
             type(R.id.stateInput, "Madhya Pradesh")
             tap(withId(R.id.saveAddressButton))
             waitFor(allOf(withId(R.id.addressText), withText(org.hamcrest.Matchers.containsString("12, MG Road"))))
-            tap(withId(R.id.homeFragment))
+            pressBack()
+            tap(withId(R.id.backHomeButton))
             addFromHome("Masala Chai")
-            tap(withId(R.id.cartFragment))
+            tap(withId(R.id.viewCartButton))
             tap(withId(R.id.checkoutButton))
             waitFor(allOf(withId(R.id.addressText), withText(org.hamcrest.Matchers.containsString("12, MG Road"))))
         }
@@ -283,10 +279,7 @@ class CustomerFlowTest {
             waitFor(withId(R.id.addToCartButton))
             pressBack()
             seeText("Hello, Aarav")
-            tap(withId(R.id.cartFragment))
-            seeText("Your cart is empty")
-            pressBack()
-            seeText("Hello, Aarav")
+            onView(withId(R.id.viewCartButton)).check(matches(not(isDisplayed())))
             openOrdersFromProfile()
             tap(withText("FR9P3L7A"))
             waitFor(withId(R.id.steps))
@@ -308,7 +301,7 @@ class CustomerFlowTest {
         }
         launch().use {
             seeText("Hello, Aarav", 15_000)
-            tap(withId(R.id.cartFragment))
+            tap(withId(R.id.viewCartButton))
             waitFor(allOf(withId(R.id.itemName), withText("Mango Lassi")))
         }
     }
@@ -318,7 +311,7 @@ class CustomerFlowTest {
         launch().use { scenario ->
             loginCustomer()
             addFromHome("Mango Lassi")
-            tap(withId(R.id.cartFragment))
+            tap(withId(R.id.viewCartButton))
             tap(withId(R.id.checkoutButton))
             scenario.recreate()
             waitFor(allOf(withId(R.id.addressText), withText(DemoAccounts.ADDRESS)))
@@ -332,7 +325,7 @@ class CustomerFlowTest {
         launch().use {
             loginCustomer()
             logoutCustomer()
-            waitGone(withId(R.id.bottomNav))
+            waitGone(withId(R.id.viewCartButton))
         }
     }
 }

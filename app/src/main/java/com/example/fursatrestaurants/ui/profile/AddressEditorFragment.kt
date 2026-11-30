@@ -78,6 +78,16 @@ class AddressEditorFragment : Fragment(R.layout.fragment_address_editor) {
             }
         existing?.let { populate(binding, it, user?.name, user?.phone) }
             ?: populate(binding, null, user?.name, user?.phone)
+        if (existing == null) {
+            val latitude = requireArguments().getString(ARG_LATITUDE)?.toDoubleOrNull()
+            val longitude = requireArguments().getString(ARG_LONGITUDE)?.toDoubleOrNull()
+            if (latitude != null && longitude != null) {
+                selectedLatitude = latitude
+                selectedLongitude = longitude
+                updatePinStatus(binding)
+                reverseGeocode(binding, latitude, longitude)
+            }
+        }
         binding.toolbar.title = getString(if (existing == null) R.string.add_address_details else R.string.edit_delivery_address)
 
         binding.pinOnMapButton.setOnClickListener {
@@ -103,22 +113,19 @@ class AddressEditorFragment : Fragment(R.layout.fragment_address_editor) {
                 val longitude = result.getDouble(MapPickerFragment.RESULT_LONGITUDE)
                 selectedLatitude = latitude
                 selectedLongitude = longitude
+                clearGeocodedAddress(binding)
                 updatePinStatus(binding)
                 reverseGeocode(binding, latitude, longitude)
                 findNavController().currentBackStackEntry?.savedStateHandle?.set(MapPickerFragment.RESULT_PIN, null)
             }
         binding.saveAddressButton.setOnClickListener {
             val address = readAddress(binding, existing)
-            binding.cityLayout.error = if (address.city.isBlank()) getString(R.string.required_field) else null
-            binding.stateLayout.error = if (address.state.isBlank()) getString(R.string.required_field) else null
             val mapsLinkLayout = binding.root.findViewById<TextInputLayout>(R.id.mapsLinkLayout)
+            binding.cityLayout.error = null
+            binding.stateLayout.error = null
             when {
-                !Validators.isName(address.recipientName) -> binding.recipientNameInput.error = getString(R.string.error_name)
-                !Validators.isPhone(address.phone) -> binding.recipientPhoneInput.error = getString(R.string.error_phone)
-                address.area.isBlank() -> binding.areaInput.error = getString(R.string.required_field)
-                !Validators.isAddress(address.streetAddress) -> binding.streetAddressInput.error = getString(R.string.error_address)
-                address.city.isBlank() || address.state.isBlank() -> Unit
-                !isGoogleMapsLink(address.mapsLink) -> mapsLinkLayout.error = getString(R.string.google_maps_link_error)
+                address.streetAddress.isBlank() -> binding.streetAddressInput.error = getString(R.string.required_field)
+                selectedLatitude == null || selectedLongitude == null -> snack(getString(R.string.map_pin_required))
                 else -> {
                     mapsLinkLayout.error = null
                     val updated = (addresses.filterNot { it.id == address.id } + address).map { saved ->
@@ -163,13 +170,19 @@ class AddressEditorFragment : Fragment(R.layout.fragment_address_editor) {
         binding.postalCodeInput.setText(address?.postalCode.orEmpty())
         binding.instructionsInput.setText(address?.instructions.orEmpty())
         binding.mapsLinkInput.setText(address?.mapsLink.orEmpty())
+        val standardLabels = setOf(
+            getString(R.string.address_home), getString(R.string.address_work), getString(R.string.address_pg),
+            getString(R.string.address_chill_spot), getString(R.string.address_gym),
+        )
+        binding.customLabelInput.setText(address?.label?.takeUnless { it in standardLabels }.orEmpty())
         binding.defaultAddressCheck.isChecked = address?.isDefault ?: user?.savedAddresses.isNullOrEmpty()
         selectedLatitude = address?.latitude
         selectedLongitude = address?.longitude
         binding.addressLabels.check(when (address?.label ?: getString(R.string.address_home)) {
             getString(R.string.address_work) -> R.id.workLabel
-            getString(R.string.address_hotel) -> R.id.hotelLabel
-            getString(R.string.address_other) -> R.id.otherLabel
+            getString(R.string.address_pg) -> R.id.pgLabel
+            getString(R.string.address_chill_spot) -> R.id.chillSpotLabel
+            getString(R.string.address_gym) -> R.id.gymLabel
             else -> R.id.homeLabel
         })
         val isSelf = address == null || (address.recipientName == userName && address.phone == userPhone)
@@ -190,12 +203,13 @@ class AddressEditorFragment : Fragment(R.layout.fragment_address_editor) {
         val labels = binding.addressLabels
         return DeliveryAddress(
             id = existing?.id ?: UUID.randomUUID().toString(),
-            label = when (labels.checkedButtonId) {
+            label = binding.customLabelInput.text?.toString().orEmpty().trim().ifBlank { when (labels.checkedButtonId) {
                 R.id.workLabel -> getString(R.string.address_work)
-                R.id.hotelLabel -> getString(R.string.address_hotel)
-                R.id.otherLabel -> getString(R.string.address_other)
+                R.id.pgLabel -> getString(R.string.address_pg)
+                R.id.chillSpotLabel -> getString(R.string.address_chill_spot)
+                R.id.gymLabel -> getString(R.string.address_gym)
                 else -> getString(R.string.address_home)
-            },
+            } },
             recipientName = binding.recipientNameInput.text?.toString().orEmpty().trim(),
             phone = binding.recipientPhoneInput.text?.toString().orEmpty().trim(),
             streetAddress = binding.streetAddressInput.text?.toString().orEmpty().trim(),
@@ -213,9 +227,26 @@ class AddressEditorFragment : Fragment(R.layout.fragment_address_editor) {
     }
 
     private fun updatePinStatus(binding: FragmentAddressEditorBinding) {
-        binding.pinStatus.text = if (selectedLatitude != null && selectedLongitude != null) {
-            getString(R.string.map_pin_selected, selectedLatitude!!, selectedLongitude!!)
-        } else getString(R.string.no_map_pin_selected)
+        val addressSummary = listOf(
+            binding.streetAddressInput.text?.toString().orEmpty(),
+            binding.apartmentInput.text?.toString().orEmpty(),
+            binding.areaInput.text?.toString().orEmpty(),
+            binding.cityInput.text?.toString().orEmpty(),
+            binding.stateInput.text?.toString().orEmpty(),
+            binding.postalCodeInput.text?.toString().orEmpty(),
+        ).map(String::trim).filter(String::isNotEmpty).distinct().joinToString(", ")
+        binding.pinStatus.text = when {
+            addressSummary.isNotBlank() -> addressSummary
+            selectedLatitude != null && selectedLongitude != null -> getString(R.string.delivery_point_selected)
+            else -> getString(R.string.no_map_pin_selected)
+        }
+    }
+
+    private fun clearGeocodedAddress(binding: FragmentAddressEditorBinding) {
+        binding.areaInput.text = null
+        binding.cityInput.text = null
+        binding.stateInput.text = null
+        binding.postalCodeInput.text = null
     }
 
     @Suppress("MissingPermission")
@@ -297,11 +328,11 @@ class AddressEditorFragment : Fragment(R.layout.fragment_address_editor) {
                 runCatching { geocoder.getFromLocation(latitude, longitude, 1)?.firstOrNull() }.getOrNull()
             }
             if (sequence != pinLookupSequence || view == null || place == null) return@launch
-            if (binding.cityInput.text.isNullOrBlank()) binding.cityInput.setText(place.locality ?: place.subAdminArea.orEmpty())
-            if (binding.stateInput.text.isNullOrBlank()) binding.stateInput.setText(place.adminArea.orEmpty())
-            if (binding.areaInput.text.isNullOrBlank()) binding.areaInput.setText(place.subLocality ?: place.subAdminArea.orEmpty())
-            if (binding.streetAddressInput.text.isNullOrBlank()) binding.streetAddressInput.setText(place.getAddressLine(0).orEmpty())
-            if (binding.postalCodeInput.text.isNullOrBlank()) binding.postalCodeInput.setText(place.postalCode.orEmpty())
+            binding.cityInput.setText(place.locality ?: place.subAdminArea.orEmpty())
+            binding.stateInput.setText(place.adminArea.orEmpty())
+            binding.areaInput.setText(place.subLocality ?: place.subAdminArea.orEmpty())
+            binding.postalCodeInput.setText(place.postalCode.orEmpty())
+            updatePinStatus(binding)
         }
     }
 
@@ -317,6 +348,8 @@ class AddressEditorFragment : Fragment(R.layout.fragment_address_editor) {
 
     companion object {
         const val ARG_ADDRESS_ID = "addressId"
+        const val ARG_LATITUDE = "confirmedLatitude"
+        const val ARG_LONGITUDE = "confirmedLongitude"
         private const val LEGACY_ADDRESS_ID = "legacy-home-address"
     }
 }

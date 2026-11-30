@@ -52,15 +52,11 @@ object TestUi {
     }
 
     fun selectCustomerTab(id: Int) {
-        waitPresent(withId(R.id.bottomNav)).perform(object : ViewAction {
-            override fun getConstraints(): Matcher<View> =
-                isAssignableFrom(com.google.android.material.bottomnavigation.BottomNavigationView::class.java)
-            override fun getDescription() = "select bottom navigation item $id"
-            override fun perform(uiController: UiController, view: View) {
-                (view as com.google.android.material.bottomnavigation.BottomNavigationView).selectedItemId = id
-                uiController.loopMainThreadUntilIdle()
-            }
-        })
+        when (id) {
+            R.id.profileFragment -> tap(withId(R.id.profileAvatar))
+            R.id.homeFragment -> tap(withId(R.id.backHomeButton))
+            else -> error("Unsupported customer destination: $id")
+        }
     }
 
     fun tapText(text: String) = tap(withText(text))

@@ -32,7 +32,8 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var navController: NavController
-    private var syncingNav = false
+    private var currentDestinationId: Int? = null
+    private var cartQuantity = 0
     private var registeredOrderAlertsUid: String? = null
     private var registeringOrderAlertsUid: String? = null
     private var registeredCustomerOrdersUid: String? = null
@@ -73,41 +74,19 @@ class MainActivity : AppCompatActivity() {
         navController = (supportFragmentManager.findFragmentById(R.id.navHost) as NavHostFragment).navController
         if (intent?.action == Intent.ACTION_VIEW) navController.handleDeepLink(intent)
 
-        binding.bottomNav.setOnItemSelectedListener { item ->
-            if (syncingNav) return@setOnItemSelectedListener true
-            if (item.itemId == R.id.homeFragment) {
-                navController.popBackStack(R.id.homeFragment, false)
-            } else if (navController.currentDestination?.id != item.itemId) {
-                val options = NavOptions.Builder()
-                    .setPopUpTo(R.id.homeFragment, false)
-                    .setLaunchSingleTop(true)
-                    .build()
-                navController.navigate(item.itemId, null, options)
+        binding.viewCartButton.setOnClickListener {
+            if (navController.currentDestination?.id != R.id.cartFragment) {
+                navController.navigate(R.id.cartFragment)
             }
-            true
         }
         navController.addOnDestinationChangedListener { _, destination, _ ->
-            val showNav = destination.id in CUSTOMER_TABS
-            val wasNavVisible = binding.bottomNav.isVisible
-            if (showNav && !wasNavVisible) {
-                binding.bottomNav.alpha = 0f
-                binding.bottomNav.translationY = 12f
-                binding.bottomNav.isVisible = true
-                binding.bottomNav.animate().alpha(1f).translationY(0f).setDuration(180L).start()
-            } else if (!showNav) {
-                binding.bottomNav.animate().cancel()
-                binding.bottomNav.isVisible = false
-            }
+            currentDestinationId = destination.id
+            updateCartButton()
             applyWindowInsets()
             binding.navHost.animate().cancel()
             binding.navHost.alpha = 0f
             binding.navHost.translationY = 8f
             binding.navHost.animate().alpha(1f).translationY(0f).setDuration(200L).start()
-            if (showNav && binding.bottomNav.selectedItemId != destination.id) {
-                syncingNav = true
-                binding.bottomNav.selectedItemId = destination.id
-                syncingNav = false
-            }
             binding.root.post { enforceAccess() }
         }
 
@@ -115,11 +94,8 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     container.cart.items.collect { items ->
-                        val count = items.sumOf { it.quantity }
-                        val badge = binding.bottomNav.getOrCreateBadge(R.id.cartFragment)
-                        badge.isVisible = count > 0
-                        badge.number = count
-                        badge.backgroundColor = getColor(R.color.orange)
+                        cartQuantity = items.sumOf { it.quantity }
+                        updateCartButton()
                     }
                 }
                 launch {
@@ -158,12 +134,22 @@ class MainActivity : AppCompatActivity() {
     private fun applyWindowInsets() {
         if (!::binding.isInitialized) return
         binding.root.updatePadding(left = systemBarInsets.left, right = systemBarInsets.right)
-        val bottomNavVisible = binding.bottomNav.isVisible
         binding.navHost.updatePadding(
             top = systemBarInsets.top,
-            bottom = if (bottomNavVisible) 0 else maxOf(systemBarInsets.bottom, imeBottomInset),
+            bottom = maxOf(systemBarInsets.bottom, imeBottomInset),
         )
-        binding.bottomNav.updatePadding(bottom = if (bottomNavVisible) systemBarInsets.bottom else 0)
+        val detailBarOffset = if (currentDestinationId == R.id.foodDetailFragment) {
+            (80 * resources.displayMetrics.density).toInt()
+        } else 0
+        binding.viewCartButton.translationY = -(systemBarInsets.bottom + detailBarOffset).toFloat()
+    }
+
+    private fun updateCartButton() {
+        if (!::binding.isInitialized) return
+        val destination = currentDestinationId
+        val show = cartQuantity > 0 && destination != null && destination in CUSTOMER_CART_DESTINATIONS
+        binding.viewCartButton.isVisible = show
+        if (show) binding.viewCartButton.text = getString(R.string.view_cart_count, cartQuantity)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -256,7 +242,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
-        val CUSTOMER_TABS = setOf(R.id.homeFragment, R.id.cartFragment, R.id.profileFragment)
+        val CUSTOMER_CART_DESTINATIONS = setOf(R.id.homeFragment, R.id.foodDetailFragment)
         val ORDER_ALERT_ROLES = setOf(UserRole.STAFF, UserRole.ADMIN)
         val AUTH_SCREENS = setOf(R.id.splashFragment, R.id.loginFragment, R.id.signupFragment, R.id.otpFragment)
         val STAFF_SCREENS = setOf(R.id.staffOrdersFragment, R.id.staffDetailFragment, R.id.inventoryFragment)

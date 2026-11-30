@@ -98,6 +98,14 @@
             android:name="addressId"
             android:defaultValue=""
             app:argType="string" />
+        <argument
+            android:name="confirmedLatitude"
+            android:defaultValue=""
+            app:argType="string" />
+        <argument
+            android:name="confirmedLongitude"
+            android:defaultValue=""
+            app:argType="string" />
     </fragment>
     <fragment
         android:id="@+id/mapPickerFragment"
@@ -111,6 +119,10 @@
             android:name="initialLongitude"
             android:defaultValue=""
             app:argType="string" />
+        <argument
+            android:name="openAddressEditorAfterConfirm"
+            android:defaultValue="false"
+            app:argType="boolean" />
     </fragment>
     <fragment
         android:id="@+id/staffOrdersFragment"

@@ -89,7 +89,7 @@ class StaffFlowTest {
             type(R.id.searchInput, "Masala Chai")
             waitFor(allOf(withId(R.id.foodName), withText("Masala Chai")))
             tap(withId(R.id.addButton))
-            tap(withId(R.id.cartFragment))
+            tap(withId(R.id.viewCartButton))
             tap(withId(R.id.checkoutButton))
             tap(withId(R.id.placeOrderButton))
             waitFor(withText("Order placed"))
@@ -122,7 +122,7 @@ class StaffFlowTest {
             waitFor(withId(R.id.orderList))
             navigate(scenario, R.id.cartFragment)
             waitFor(withId(R.id.orderList))
-            onView(withId(R.id.bottomNav)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.viewCartButton)).check(matches(not(isDisplayed())))
         }
     }
 

@@ -68,6 +68,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentHomeBinding.bind(view)
+        binding.profileAvatar.setOnClickListener { findNavController().navigate(R.id.profileFragment) }
         var scrollToTop = false
         fun makeFoodAdapter(cardWidthDp: Int? = null) = FoodAdapter(
             onOpen = { food ->
@@ -94,25 +95,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             scrollToTop = true
             viewModel.search(it?.toString().orEmpty())
         }
-        binding.vegChip.setOnClickListener { viewModel.toggleDiet(DietFilter.VEG) }
-        binding.nonVegChip.setOnClickListener { viewModel.toggleDiet(DietFilter.NON_VEG) }
-        binding.ratingChip.setOnClickListener { viewModel.toggleRatingFilter() }
-        binding.availableChip.setOnClickListener { viewModel.toggleAvailableFilter() }
-        binding.under200Chip.setOnClickListener { viewModel.toggleUnder200() }
-        binding.topRatedChip.setOnClickListener { viewModel.toggleTopRated() }
-        binding.sortButton.setOnClickListener {
-            val sorts = MenuSort.values()
-            val labels = sorts.map { it.label }.toTypedArray()
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Sort dishes")
-                .setSingleChoiceItems(labels, sorts.indexOf(viewModel.filters.value.sort)) { dialog, index ->
-                    viewModel.setSort(sorts[index])
-                    dialog.dismiss()
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
-        }
-        binding.clearFiltersButton.setOnClickListener { viewModel.clearFilters() }
         binding.foodList.layoutManager = LinearLayoutManager(requireContext())
         binding.foodList.adapter = foods
         binding.backToSectionsButton.setOnClickListener {
@@ -128,8 +110,20 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         selectNearbyOutlet()
 
         collectStarted {
-            launch { viewModel.greeting.collect { binding.greeting.text = getString(R.string.hello_name, it) } }
+            launch {
+                viewModel.greeting.collect {
+                    binding.greeting.text = getString(R.string.hello_name, it)
+                    binding.profileAvatar.text = it.firstOrNull()?.uppercase() ?: "F"
+                }
+            }
             launch { viewModel.deliveryLocation.collect { binding.deliveryLocation.text = it } }
+            launch { viewModel.customerAddress.collect { binding.customerAddress.text = it } }
+            launch {
+                viewModel.isOutletClosed.collect { isClosed ->
+                    binding.homeScroll.isVisible = !isClosed
+                    binding.closedOutletMessage.isVisible = isClosed
+                }
+            }
             launch {
                 viewModel.foodRows.collect { list ->
                     list.firstOrNull()?.food?.let { binding.homeHeroImage.loadFood(it.imageUrl, targetWidth = 960) }
@@ -146,18 +140,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                         viewModel.query.value.isBlank() && !viewModel.hasActiveFilters.value
                     binding.personalizedTitle.isVisible = visible
                     binding.personalizedList.isVisible = visible
-                }
-            }
-            launch {
-                viewModel.filters.collect { filters ->
-                    binding.vegChip.isChecked = filters.diet == DietFilter.VEG
-                    binding.nonVegChip.isChecked = filters.diet == DietFilter.NON_VEG
-                    binding.ratingChip.isChecked = filters.minimumRating
-                    binding.availableChip.isChecked = filters.availableOnly
-                    binding.under200Chip.isChecked = filters.under200
-                    binding.topRatedChip.isChecked = filters.sort == MenuSort.RATING
-                    binding.sortButton.text = "Sort: ${filters.sort.label}"
-                    binding.clearFiltersButton.isVisible = filters != MenuFilters()
                 }
             }
             launch {
@@ -334,26 +316,32 @@ private fun View.addPressFeedback() {
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as FursatApp).container
     private val selected = MutableStateFlow(ALL)
-    private val _filters = MutableStateFlow(MenuFilters())
-    val filters = _filters.asStateFlow()
-    val hasActiveFilters = filters.map { it != MenuFilters() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val hasActiveFilters = MutableStateFlow(false)
     val selectedCategory = selected.asStateFlow()
     private val _query = MutableStateFlow("")
     val query = _query.asStateFlow()
-    private val _outletResolved = MutableStateFlow(false)
-    private val currentCoordinates = MutableStateFlow<Pair<Double, Double>?>(null)
+    private val cachedCustomerLocation = container.branches.cachedCustomerLocation()
+    private val currentCoordinates = MutableStateFlow(
+        cachedCustomerLocation?.let { it.latitude to it.longitude },
+    )
+    private val _outletResolved = MutableStateFlow(cachedCustomerLocation != null)
+    private val cachedLocationMaxAge = if (cachedCustomerLocation?.isDeviceLocation == true) {
+        OUTLET_CACHE_VALID_MS
+    } else FALLBACK_CACHE_VALID_MS
+    private val refreshCachedLocation = cachedCustomerLocation == null ||
+        (System.currentTimeMillis() - cachedCustomerLocation.savedAtMillis).coerceAtLeast(0L) > cachedLocationMaxAge
+    private var outletResolutionStarted = false
     val loading = combine(container.menu.loading, _outletResolved) { menuLoading, outletResolved -> menuLoading || !outletResolved }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     val message = container.menu.message
     private val selectedBranchId = combine(container.auth.session, container.branches.branches, currentCoordinates, _outletResolved) { session, branches, coordinates, resolved ->
         if (!resolved) return@combine ""
-        val nearby = coordinates?.let { (latitude, longitude) -> container.branches.nearest(latitude, longitude) }
+        val nearby = coordinates?.let { (latitude, longitude) -> container.branches.nearestConfigured(latitude, longitude) }
         val user = (session as? Session.Ready)?.user
         val address = user?.savedAddresses?.firstOrNull { it.isDefault }
             ?: user?.savedAddresses?.firstOrNull()
         val addressBranch = address?.latitude?.let { lat ->
-            address.longitude?.let { lon -> container.branches.nearest(lat, lon) }
+            address.longitude?.let { lon -> container.branches.nearestConfigured(lat, lon) }
         } ?: branches.firstOrNull { it.id == com.example.fursatrestaurants.data.model.Branch.DEFAULT_ID }
         (nearby ?: addressBranch)?.id ?: com.example.fursatrestaurants.data.model.Branch.DEFAULT_ID
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
@@ -361,15 +349,15 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (!resolved) return@combine "Finding nearest outlet…"
         val branch = branches.firstOrNull { it.id == branchId }
         if (branch == null) "Outlet location unavailable"
-        else buildString {
-            append(branch.name)
-            append("\n")
-            append(branch.address)
-            append(if (coordinates != null) "\nBased on current location" else "\nBased on saved delivery address")
-        }
+        else if (!branch.isActive) getApplication<Application>().getString(R.string.restaurant_closed)
+        else "${branch.name} · ${branch.address}"
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
-    private val outletFoods = combine(container.menu.foods, selectedBranchId) { foods, branchId ->
-        if (branchId.isBlank()) emptyList() else foods.filter { branchId in it.branchIds }
+    val isOutletClosed = combine(container.branches.branches, selectedBranchId, _outletResolved) { branches, branchId, resolved ->
+        resolved && branchId.isNotBlank() && branches.firstOrNull { it.id == branchId }?.isActive == false
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    private val outletFoods = combine(container.menu.foods, selectedBranchId, container.branches.branches) { foods, branchId, branches ->
+        val outlet = branches.firstOrNull { it.id == branchId }
+        if (branchId.isBlank() || outlet?.isActive != true) emptyList() else foods.filter { branchId in it.branchIds }
     }
     private val availableFoodIds = combine(
         outletFoods,
@@ -391,22 +379,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 (term.isEmpty() || food.name.contains(term, true) || food.description.contains(term, true) || categoryName.contains(term, true))
         }
     }
-    val foods = combine(searchMatches, availableFoodIds, _filters) { matched, availableIds, filters ->
-        matched.asSequence()
-            .filter { food -> when (filters.diet) {
-                DietFilter.ANY -> true
-                DietFilter.VEG -> food.isVegetarian
-                DietFilter.NON_VEG -> !food.isVegetarian
-            } }
-            .filter { food -> !filters.minimumRating || (food.ratingCount > 0 && food.rating >= 4.0) }
-            .filter { food -> !filters.availableOnly || food.id in availableIds }
-            .filter { food -> !filters.under200 || (food.priceOptions.minOfOrNull { it.price } ?: food.price) < 200.0 }
-            .let { list -> when (filters.sort) {
-                MenuSort.PRICE -> list.sortedBy { it.priceOptions.minOfOrNull { option -> option.price } ?: it.price }
-                MenuSort.RATING -> list.sortedWith(compareByDescending<com.example.fursatrestaurants.data.model.FoodItem> { it.rating }.thenByDescending { it.ratingCount })
-                MenuSort.POPULARITY -> list.sortedWith(compareByDescending<com.example.fursatrestaurants.data.model.FoodItem> { it.ratingCount }.thenByDescending { it.rating })
-            } }
-            .toList()
+    val foods = combine(searchMatches, availableFoodIds) { matched, availableIds ->
+        matched.filter { it.id in availableIds }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val foodRows = combine(foods, container.cart.items, availableFoodIds) { menuFoods, cartItems, availableIds ->
         menuFoods.map { food ->
@@ -450,6 +424,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val name = (session as? Session.Ready)?.user?.name?.substringBefore(" ").orEmpty()
         name.ifBlank { "there" }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "there")
+    val customerAddress = container.auth.session.map { session ->
+        val user = (session as? Session.Ready)?.user
+        val savedAddress = user?.savedAddresses?.firstOrNull { it.isDefault }
+            ?: user?.savedAddresses?.firstOrNull()
+        savedAddress?.formattedAddress?.takeIf(String::isNotBlank)
+            ?: user?.address?.takeIf(String::isNotBlank)
+            ?: getApplication<Application>().getString(R.string.add_delivery_address_short)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
     fun showCategory(id: String) {
         selected.value = id
@@ -471,34 +453,37 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _query.value = text
     }
 
-    fun toggleDiet(diet: DietFilter) {
-        _filters.value = _filters.value.copy(diet = if (_filters.value.diet == diet) DietFilter.ANY else diet)
-    }
-
-    fun toggleRatingFilter() { _filters.value = _filters.value.copy(minimumRating = !_filters.value.minimumRating) }
-    fun toggleAvailableFilter() { _filters.value = _filters.value.copy(availableOnly = !_filters.value.availableOnly) }
-    fun toggleUnder200() { _filters.value = _filters.value.copy(under200 = !_filters.value.under200) }
-    fun toggleTopRated() {
-        _filters.value = _filters.value.copy(sort = if (_filters.value.sort == MenuSort.RATING) MenuSort.POPULARITY else MenuSort.RATING)
-    }
-    fun setSort(sort: MenuSort) { _filters.value = _filters.value.copy(sort = sort) }
-    fun clearFilters() { _filters.value = MenuFilters() }
 
     /** Returns true only when this screen still needs its one-time outlet lookup. */
     fun beginOutletResolution(): Boolean {
-        if (_outletResolved.value) return false
-        selected.value = ALL
-        _outletResolved.value = false
+        if (outletResolutionStarted) return false
+        outletResolutionStarted = true
+        if (!refreshCachedLocation) return false
+        if (!_outletResolved.value) selected.value = ALL
         return true
     }
 
     fun useNearbyLocation(latitude: Double, longitude: Double) {
         currentCoordinates.value = latitude to longitude
+        container.branches.rememberCustomerLocation(latitude, longitude)
         _outletResolved.value = true
     }
 
     fun useSavedAddressOutlet() {
-        currentCoordinates.value = null
+        val user = (container.auth.session.value as? Session.Ready)?.user
+        val address = user?.savedAddresses?.firstOrNull { it.isDefault }
+            ?: user?.savedAddresses?.firstOrNull()
+        val addressCoordinates = address?.latitude?.let { latitude ->
+            address.longitude?.let { longitude -> latitude to longitude }
+        }
+        val defaultBranchCoordinates = container.branches.branches.value
+            .firstOrNull { it.id == com.example.fursatrestaurants.data.model.Branch.DEFAULT_ID }
+            ?.let { branch -> branch.latitude?.let { latitude -> branch.longitude?.let { longitude -> latitude to longitude } } }
+        val fallbackCoordinates = addressCoordinates ?: defaultBranchCoordinates
+        currentCoordinates.value = fallbackCoordinates
+        fallbackCoordinates?.let { (latitude, longitude) ->
+            container.branches.rememberCustomerLocation(latitude, longitude, isDeviceLocation = false)
+        }
         _outletResolved.value = true
     }
 
@@ -511,25 +496,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val ALL = "all"
+        private const val OUTLET_CACHE_VALID_MS = 10 * 60 * 1000L
+        private const val FALLBACK_CACHE_VALID_MS = 30_000L
     }
 }
 
 data class FoodRow(val food: FoodItem, val quantity: Int, val available: Boolean = true)
 data class MenuSectionRow(val category: Category, val items: List<FoodRow>, val horizontal: Boolean)
-
-enum class DietFilter { ANY, VEG, NON_VEG }
-enum class MenuSort(val label: String) {
-    POPULARITY("Popularity"),
-    PRICE("Price: low to high"),
-    RATING("Rating"),
-}
-data class MenuFilters(
-    val diet: DietFilter = DietFilter.ANY,
-    val minimumRating: Boolean = false,
-    val availableOnly: Boolean = true,
-    val under200: Boolean = false,
-    val sort: MenuSort = MenuSort.POPULARITY,
-)
 
 private class FoodAdapter(
     private val onOpen: (FoodItem) -> Unit,

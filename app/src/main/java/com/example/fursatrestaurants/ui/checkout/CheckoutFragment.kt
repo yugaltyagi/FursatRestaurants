@@ -430,8 +430,9 @@ class CheckoutFragment : Fragment(R.layout.fragment_checkout) {
         labels.check(
             when (existing?.label ?: getString(R.string.address_home)) {
                 getString(R.string.address_work) -> R.id.workLabel
-                getString(R.string.address_hotel) -> R.id.hotelLabel
-                getString(R.string.address_other) -> R.id.otherLabel
+                getString(R.string.address_pg) -> R.id.pgLabel
+                getString(R.string.address_chill_spot) -> R.id.chillSpotLabel
+                getString(R.string.address_gym) -> R.id.gymLabel
                 else -> R.id.homeLabel
             },
         )
@@ -447,8 +448,9 @@ class CheckoutFragment : Fragment(R.layout.fragment_checkout) {
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val label = when (labels.checkedButtonId) {
                     R.id.workLabel -> getString(R.string.address_work)
-                    R.id.hotelLabel -> getString(R.string.address_hotel)
-                    R.id.otherLabel -> getString(R.string.address_other)
+                    R.id.pgLabel -> getString(R.string.address_pg)
+                    R.id.chillSpotLabel -> getString(R.string.address_chill_spot)
+                    R.id.gymLabel -> getString(R.string.address_gym)
                     else -> getString(R.string.address_home)
                 }
                 val address = DeliveryAddress(

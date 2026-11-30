@@ -45,6 +45,11 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
                 .versionName
         }.getOrNull().orEmpty()
         binding.displayVersion.text = getString(R.string.app_version, versionName)
+        binding.backHomeButton.setOnClickListener {
+            if (!findNavController().popBackStack(R.id.homeFragment, false)) {
+                findNavController().navigate(R.id.homeFragment)
+            }
+        }
         binding.ordersCard.setOnClickListener {
             findNavController().navigate(R.id.ordersFragment)
         }
@@ -165,8 +170,9 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         mapsLink.setText(existing?.mapsLink.orEmpty())
         labels.check(when (existing?.label ?: getString(R.string.address_home)) {
             getString(R.string.address_work) -> R.id.workLabel
-            getString(R.string.address_hotel) -> R.id.hotelLabel
-            getString(R.string.address_other) -> R.id.otherLabel
+            getString(R.string.address_pg) -> R.id.pgLabel
+            getString(R.string.address_chill_spot) -> R.id.chillSpotLabel
+            getString(R.string.address_gym) -> R.id.gymLabel
             else -> R.id.homeLabel
         })
         makeDefault.isChecked = existing?.isDefault ?: currentAddresses.isEmpty()
@@ -195,8 +201,9 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
                     id = existing?.id ?: UUID.randomUUID().toString(),
                     label = when (labels.checkedButtonId) {
                         R.id.workLabel -> getString(R.string.address_work)
-                        R.id.hotelLabel -> getString(R.string.address_hotel)
-                        R.id.otherLabel -> getString(R.string.address_other)
+                        R.id.pgLabel -> getString(R.string.address_pg)
+                        R.id.chillSpotLabel -> getString(R.string.address_chill_spot)
+                        R.id.gymLabel -> getString(R.string.address_gym)
                         else -> getString(R.string.address_home)
                     },
                     recipientName = name.text?.toString().orEmpty().trim(),

@@ -40,7 +40,7 @@ class AddressBookFragment : Fragment(R.layout.fragment_address_book) {
         binding.useAddressButton.isVisible = selectOnReturn
         selectedAddressId = requireArguments().getString(ARG_EDIT_ADDRESS_ID).orEmpty().ifBlank { null }
 
-        binding.addAddressButton.setOnClickListener { openEditor() }
+        binding.addAddressButton.setOnClickListener { openMapForNewAddress() }
         binding.useAddressButton.setOnClickListener {
             val selected = selectedAddressId
             if (selected == null) {
@@ -82,6 +82,17 @@ class AddressBookFragment : Fragment(R.layout.fragment_address_book) {
         findNavController().navigate(
             R.id.addressEditorFragment,
             bundleOf(AddressEditorFragment.ARG_ADDRESS_ID to address?.id.orEmpty()),
+        )
+    }
+
+    private fun openMapForNewAddress() {
+        findNavController().navigate(
+            R.id.mapPickerFragment,
+            bundleOf(
+                MapPickerFragment.ARG_OPEN_EDITOR to true,
+                MapPickerFragment.ARG_LATITUDE to "",
+                MapPickerFragment.ARG_LONGITUDE to "",
+            ),
         )
     }
 

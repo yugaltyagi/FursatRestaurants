@@ -39,6 +39,7 @@ class BranchRepository(
     val inventory: StateFlow<List<InventoryStock>> = _inventory.asStateFlow()
     private val _availability = MutableStateFlow<List<BranchMenuAvailability>>(emptyList())
     val availability: StateFlow<List<BranchMenuAvailability>> = _availability.asStateFlow()
+    @Volatile private var lastCustomerLocation: CachedCustomerLocation? = null
 
     init {
         scope.launch {
@@ -52,6 +53,16 @@ class BranchRepository(
     fun nearest(latitude: Double, longitude: Double): Branch? = _branches.value
         .filter { it.isActive && it.isConfigured }
         .minByOrNull { branch -> KitchenDelivery.distanceKm(latitude, longitude, branch.latitude!!, branch.longitude!!) }
+
+    fun nearestConfigured(latitude: Double, longitude: Double): Branch? = _branches.value
+        .filter { it.isConfigured }
+        .minByOrNull { branch -> KitchenDelivery.distanceKm(latitude, longitude, branch.latitude!!, branch.longitude!!) }
+
+    fun cachedCustomerLocation(): CachedCustomerLocation? = lastCustomerLocation
+
+    fun rememberCustomerLocation(latitude: Double, longitude: Double, isDeviceLocation: Boolean = true) {
+        lastCustomerLocation = CachedCustomerLocation(latitude, longitude, System.currentTimeMillis(), isDeviceLocation)
+    }
 
     fun deliveryDistance(branch: Branch, latitude: Double, longitude: Double): Double? =
         if (branch.isConfigured) KitchenDelivery.distanceKm(latitude, longitude, branch.latitude!!, branch.longitude!!) else null
@@ -242,3 +253,10 @@ class BranchRepository(
         ),
     )
 }
+
+data class CachedCustomerLocation(
+    val latitude: Double,
+    val longitude: Double,
+    val savedAtMillis: Long,
+    val isDeviceLocation: Boolean = true,
+)

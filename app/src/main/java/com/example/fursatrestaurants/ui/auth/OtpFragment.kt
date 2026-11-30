@@ -101,7 +101,12 @@ class OtpFragment : Fragment(R.layout.fragment_otp) {
                     binding.phoneGroup.isVisible = ui.step == OtpStep.PHONE
                     binding.codeGroup.isVisible = ui.step == OtpStep.CODE
                     binding.profileGroup.isVisible = ui.step == OtpStep.PROFILE
-                    binding.sendButton.isEnabled = !ui.loading
+                    binding.sendButton.isEnabled = !ui.loading && ui.resendIn == 0
+                    binding.sendButton.text = if (ui.resendIn > 0) {
+                        getString(R.string.try_again_in, ui.resendIn)
+                    } else {
+                        getString(R.string.send_otp)
+                    }
                     binding.verifyButton.isEnabled = !ui.loading
                     binding.continueButton.isEnabled = !ui.loading
                     binding.changeButton.isEnabled = !ui.loading
@@ -181,6 +186,7 @@ class OtpViewModel(app: Application) : AndroidViewModel(app) {
                     is OtpEvent.AutoVerified -> finish(event.result)
                     is OtpEvent.Failed -> {
                         _ui.update { it.copy(loading = false) }
+                        if (event.rateLimited) startCooldown(RATE_LIMIT_COOLDOWN_SECONDS)
                         _events.emit(AuthEvent.Message(event.message))
                     }
                 }
@@ -192,11 +198,11 @@ class OtpViewModel(app: Application) : AndroidViewModel(app) {
         val state = _ui.value
         if (state.loading) return
         val phone = Validators.normalizePhone(rawPhone)
-        if (state.resendIn > 0 && phone == state.phone) {
+        if (state.resendIn > 0) {
             _events.tryEmit(AuthEvent.Message("Please wait ${state.resendIn}s before requesting another code"))
             return
         }
-        _ui.update { it.copy(loading = true) }
+        _ui.update { it.copy(loading = true, phone = phone) }
         sendWatchdog?.cancel()
         sendWatchdog = viewModelScope.launch {
             delay(SEND_TIMEOUT_MS)
@@ -255,10 +261,10 @@ class OtpViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun startCooldown() {
+    private fun startCooldown(secondsTotal: Int = RESEND_SECONDS) {
         cooldown?.cancel()
         cooldown = viewModelScope.launch {
-            for (seconds in RESEND_SECONDS downTo 1) {
+            for (seconds in secondsTotal downTo 1) {
                 _ui.update { it.copy(resendIn = seconds) }
                 delay(1_000)
             }
@@ -268,6 +274,7 @@ class OtpViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val RESEND_SECONDS = 30
+        const val RATE_LIMIT_COOLDOWN_SECONDS = 60
         const val SEND_TIMEOUT_MS = 90_000L
     }
 }

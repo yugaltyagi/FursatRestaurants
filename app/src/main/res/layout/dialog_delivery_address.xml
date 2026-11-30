@@ -24,6 +24,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:minWidth="0dp"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"
+                android:textSize="10sp"
                 android:text="@string/address_home" />
 
             <com.google.android.material.button.MaterialButton
@@ -32,23 +36,47 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:minWidth="0dp"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"
+                android:textSize="10sp"
                 android:text="@string/address_work" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/hotelLabel"
+                android:id="@+id/pgLabel"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/address_hotel" />
+                android:minWidth="0dp"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"
+                android:textSize="10sp"
+                android:text="@string/address_pg" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/otherLabel"
+                android:id="@+id/chillSpotLabel"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/address_other" />
+                android:minWidth="0dp"
+                android:paddingStart="1dp"
+                android:paddingEnd="1dp"
+                android:textSize="10sp"
+                android:text="@string/address_chill_spot" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/gymLabel"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"
+                android:textSize="10sp"
+                android:text="@string/address_gym" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <TextView

@@ -189,6 +189,8 @@ Important rules:
 - Customers cannot select `STAFF` or `ADMIN` roles.
 - Existing customer profiles should be loaded using their Firebase UID.
 - Missing or invalid customer profiles must be handled safely.
+- After Firebase successfully sends a code, the app enforces a 30-second resend cooldown.
+- If Firebase reports too many OTP requests or quota exceeded, the app disables another request for 60 seconds and shows a countdown. This prevents rapid repeat taps; Firebase can continue rate-limiting the number, device, or project after the app countdown ends, so wait before retrying if the same error persists.
 
 ### Admin and Staff Email Authentication
 
@@ -230,10 +232,11 @@ Important rules:
 5. Navigate to Authentication → Settings → SMS region policy.
 6. Allow India (`IN`, `+91`).
 7. Add the application's SHA-1 and SHA-256 fingerprints in Project Settings → Your Apps.
-8. For development, configure Firebase Phone Numbers for Testing.
-9. Test OTP verification using the configured test number and code.
+8. For Android Studio debug builds, add that build's debug SHA-1 and SHA-256 fingerprints. Add the release signing fingerprints separately when preparing a signed release.
+9. For development, configure a Firebase Phone Number for Testing with its fixed test code.
+10. Test OTP verification using that configured test number and code; the test number bypasses real SMS delivery and does not consume SMS quota.
 
-**Development testing note:** Firebase test phone numbers bypass real SMS delivery. They should only be used for development and testing.
+**Rate-limit and troubleshooting note:** Use Firebase test phone numbers for repeated development sign-in. For real phone numbers, Firebase applies server-side SMS and abuse limits; the app's 60-second countdown prevents rapid retries but cannot clear Firebase's limit. If the error continues after waiting, verify the Phone provider, India SMS region policy, package name, and the debug build's SHA-1/SHA-256 in Firebase Console. Do not repeatedly tap Generate OTP while Firebase is reporting a rate limit.
 
 ### Firestore User Profile Structure
 
@@ -526,9 +529,9 @@ The app uses one Navigation Component graph and one activity.
 - Existing customers continue to Home.
 - New customers must enter their name and a complete delivery address before profile creation; the address is saved as the default Home address.
 - Staff and Admin users are routed according to their verified Firestore roles.
-- Customer bottom navigation provides access to Home, Cart/Checkout, and Profile. The Profile screen's **Your orders** shortcut opens order history.
+- Customers open Profile from the top-right button on Home; the Profile screen's **Your orders** shortcut opens order history.
+- A floating **View cart** button appears at the bottom of Home when the cart contains items. It opens the combined cart/checkout flow; customers can edit quantities and remove dishes before ordering. It is hidden on Profile and other screens.
 - Home opens Food Details.
-- The Cart tab opens the combined cart/checkout flow; customers can edit quantities and remove dishes before ordering.
 - Checkout creates an order and opens Order Confirmation.
 - Confirmation and Orders open Order Tracking.
 - Delivered orders can open Rating & Private Feedback.
@@ -543,7 +546,7 @@ Fursat Restaurants follows a warm, contemporary restaurant visual language inspi
 - Dark navy/near-black text for readability.
 - Rounded cards, inputs, controls, and image surfaces.
 - Short fade/slide screen transitions and a subtle press response on Home cards and category chips.
-- Customer bottom navigation keeps Orders inside Profile; the bar stays focused on Home, Cart, and Profile.
+- The customer Home header uses a Profile button and omits the Fursat wordmark and F logo; the fixed bottom navigation bar is replaced by the conditional floating cart button.
 - Large food photography where available.
 - Clear primary action buttons.
 - Consistent spacing, hierarchy, and typography.
