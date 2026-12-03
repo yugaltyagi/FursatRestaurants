@@ -15,6 +15,8 @@ data class UserProfile(
     val role: UserRole,
     val savedAddresses: List<DeliveryAddress> = emptyList(),
     val branchId: String? = null,
+    val dateOfBirth: String = "",
+    val profileSetupComplete: Boolean = true,
 )
 
 data class DeliveryAddress(

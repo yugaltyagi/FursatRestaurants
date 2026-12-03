@@ -227,9 +227,14 @@ class MainActivity : AppCompatActivity() {
         if (destination in AUTH_SCREENS) return
         val target = when (val session = container.auth.session.value) {
             Session.Loading -> return
-            Session.SignedOut -> R.id.otpFragment
+            Session.SignedOut -> R.id.loginFragment
             is Session.Ready -> when (session.user.role) {
-                UserRole.CUSTOMER -> if (destination in STAFF_SCREENS || destination in ADMIN_SCREENS) R.id.homeFragment else return
+                UserRole.CUSTOMER -> when {
+                    !session.user.profileSetupComplete && destination !in PROFILE_SETUP_DESTINATIONS -> R.id.customerProfileSetupFragment
+                    session.user.profileSetupComplete && destination == R.id.customerProfileSetupFragment -> R.id.homeFragment
+                    destination in STAFF_SCREENS || destination in ADMIN_SCREENS -> R.id.homeFragment
+                    else -> return
+                }
                 UserRole.STAFF -> if (destination in STAFF_SCREENS) return else R.id.staffOrdersFragment
                 UserRole.ADMIN -> if (destination in ADMIN_SCREENS) return else R.id.adminHomeFragment
             }
@@ -259,5 +264,6 @@ class MainActivity : AppCompatActivity() {
             R.id.adminBranchesFragment,
             R.id.inventoryFragment,
         )
+        val PROFILE_SETUP_DESTINATIONS = setOf(R.id.customerProfileSetupFragment, R.id.mapPickerFragment)
     }
 }

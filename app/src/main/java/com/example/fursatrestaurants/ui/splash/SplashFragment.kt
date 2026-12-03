@@ -38,8 +38,12 @@ class SplashFragment : Fragment(R.layout.fragment_splash) {
         collectStarted {
             viewModel.session.collect { session ->
                 when (val ready = viewModel.consume(session)) {
-                    is Session.Ready -> openRole(ready.user.role)
-                    Session.SignedOut -> goRoot(R.id.otpFragment)
+                    is Session.Ready -> if (ready.user.role == com.example.fursatrestaurants.data.model.UserRole.CUSTOMER && !ready.user.profileSetupComplete) {
+                        goRoot(R.id.customerProfileSetupFragment)
+                    } else {
+                        openRole(ready.user.role)
+                    }
+                    Session.SignedOut -> goRoot(R.id.loginFragment)
                     else -> Unit
                 }
             }

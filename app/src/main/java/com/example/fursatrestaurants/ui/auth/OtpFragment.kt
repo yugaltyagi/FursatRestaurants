@@ -5,6 +5,7 @@ import android.app.Application
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.animation.DecelerateInterpolator
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -37,6 +38,7 @@ class OtpFragment : Fragment(R.layout.fragment_otp) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentOtpBinding.bind(view)
         binding.toolbar.back("")
+        animateEntrance(binding)
         binding.staffLoginButton.setOnClickListener {
             findNavController().navigate(R.id.loginFragment)
         }
@@ -51,6 +53,7 @@ class OtpFragment : Fragment(R.layout.fragment_otp) {
             actionId == EditorInfo.IME_ACTION_DONE
         }
         binding.verifyButton.setOnClickListener { verify(binding) }
+        binding.signupDobInput.setOnClickListener { pickDateOfBirth(binding) }
         binding.codeInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) verify(binding)
             actionId == EditorInfo.IME_ACTION_DONE
@@ -70,13 +73,15 @@ class OtpFragment : Fragment(R.layout.fragment_otp) {
             val state = binding.signupStateInput.text?.toString().orEmpty().trim()
             val area = binding.signupAreaInput.text?.toString().orEmpty().trim()
             val street = binding.signupStreetInput.text?.toString().orEmpty().trim()
+            val dob = binding.signupDobInput.text?.toString().orEmpty().trim()
             binding.nameLayout.error = if (Validators.isName(name)) null else getString(R.string.error_name)
             binding.signupCityLayout.error = if (city.isNotBlank()) null else getString(R.string.required_field)
             binding.signupStateLayout.error = if (state.isNotBlank()) null else getString(R.string.required_field)
             binding.signupAreaLayout.error = if (area.isNotBlank()) null else getString(R.string.required_field)
             binding.signupStreetLayout.error = if (Validators.isAddress(street)) null else getString(R.string.error_address)
+            binding.signupDobLayout.error = if (Regex("\\d{2}/\\d{2}/\\d{4}").matches(dob)) null else "Choose your date of birth"
             if (binding.nameLayout.error != null || binding.signupCityLayout.error != null || binding.signupStateLayout.error != null ||
-                binding.signupAreaLayout.error != null || binding.signupStreetLayout.error != null
+                binding.signupAreaLayout.error != null || binding.signupStreetLayout.error != null || binding.signupDobLayout.error != null
             ) return@setOnClickListener
             viewModel.complete(
                 name,
@@ -91,6 +96,7 @@ class OtpFragment : Fragment(R.layout.fragment_otp) {
                     state = state,
                     isDefault = true,
                 ),
+                dob,
             )
         }
 
@@ -130,6 +136,7 @@ class OtpFragment : Fragment(R.layout.fragment_otp) {
                 viewModel.events.collect { event ->
                     when (event) {
                         is AuthEvent.SignedIn -> openRole(event.role)
+                        AuthEvent.NeedsProfileSetup -> findNavController().navigate(R.id.customerProfileSetupFragment)
                         is AuthEvent.Message -> snack(event.text)
                     }
                 }
@@ -149,6 +156,33 @@ class OtpFragment : Fragment(R.layout.fragment_otp) {
         binding.codeLayout.error = if (Validators.isOtp(code)) null else getString(R.string.error_otp)
         if (binding.codeLayout.error != null) return
         viewModel.verify(code)
+    }
+
+    private fun pickDateOfBirth(binding: FragmentOtpBinding) {
+        val today = java.util.Calendar.getInstance()
+        android.app.DatePickerDialog(
+            requireContext(),
+            { _, year, month, day ->
+                binding.signupDobInput.setText(String.format(java.util.Locale.US, "%02d/%02d/%04d", day, month + 1, year))
+            },
+            today.get(java.util.Calendar.YEAR) - 18,
+            today.get(java.util.Calendar.MONTH),
+            today.get(java.util.Calendar.DAY_OF_MONTH),
+        ).apply { datePicker.maxDate = today.timeInMillis }.show()
+    }
+
+    private fun animateEntrance(binding: FragmentOtpBinding) {
+        listOf<View>(binding.brandLogo, binding.title, binding.subtitle, binding.phoneGroup).forEachIndexed { index, item ->
+            item.alpha = 0f
+            item.translationY = 16f
+            item.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(index * 65L)
+                .setDuration(360L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
     }
 
     private fun displayPhone(phone: String): String =
@@ -227,11 +261,11 @@ class OtpViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun complete(name: String, address: DeliveryAddress) {
+    fun complete(name: String, address: DeliveryAddress, dateOfBirth: String) {
         if (_ui.value.loading || _ui.value.step != OtpStep.PROFILE) return
         _ui.update { it.copy(loading = true) }
         viewModelScope.launch {
-            auth.completePhoneProfile(name, "", address)
+            auth.completePhoneProfile(name, "", address, dateOfBirth)
                 .onSuccess { user ->
                     _ui.update { it.copy(loading = false) }
                     _events.emit(AuthEvent.SignedIn(user.role))

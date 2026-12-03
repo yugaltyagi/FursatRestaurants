@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.animation.DecelerateInterpolator
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -43,6 +44,11 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
                 findNavController().navigate(R.id.otpFragment)
             }
         }
+        binding.signupButton.isVisible = true
+        binding.signupButton.setOnClickListener {
+            findNavController().navigate(R.id.signupFragment)
+        }
+        animateEntrance(binding)
 
         binding.demoCard.isVisible = !viewModel.firebaseMode
         binding.demoCustomer.setOnClickListener {
@@ -68,9 +74,37 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
                 viewModel.events.collect { event ->
                     when (event) {
                         is AuthEvent.SignedIn -> openRole(event.role)
+                        AuthEvent.NeedsProfileSetup -> findNavController().navigate(R.id.customerProfileSetupFragment)
                         is AuthEvent.Message -> snack(event.text)
                     }
                 }
+            }
+        }
+    }
+
+    private fun animateEntrance(binding: com.example.fursatrestaurants.databinding.FragmentLoginBinding) {
+        val views = listOf<View>(
+            binding.brandLogo,
+            binding.welcomeTitle,
+            binding.loginSubtitle,
+            binding.identifierLayout,
+            binding.passwordLayout,
+            binding.loginButton,
+            binding.otpButton,
+            binding.signupButton,
+            binding.demoCard,
+        ).filter { it.visibility == View.VISIBLE }
+        binding.root.post {
+            views.forEachIndexed { index, item ->
+                item.alpha = 0f
+                item.translationY = 18f
+                item.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(index * 55L)
+                    .setDuration(360L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
             }
         }
     }
@@ -78,6 +112,7 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
 
 sealed interface AuthEvent {
     data class SignedIn(val role: UserRole) : AuthEvent
+    data object NeedsProfileSetup : AuthEvent
     data class Message(val text: String) : AuthEvent
 }
 
@@ -95,7 +130,13 @@ class LoginViewModel(app: Application) : AndroidViewModel(app) {
             _loading.value = true
             val result = auth.login(identifier, password)
             _loading.value = false
-            result.onSuccess { _events.emit(AuthEvent.SignedIn(it.role)) }
+            result.onSuccess {
+                if (it.role == UserRole.CUSTOMER && !it.profileSetupComplete) {
+                    _events.emit(AuthEvent.NeedsProfileSetup)
+                } else {
+                    _events.emit(AuthEvent.SignedIn(it.role))
+                }
+            }
                 .onFailure { _events.emit(AuthEvent.Message(it.message ?: "Sign in failed")) }
         }
     }

@@ -24,6 +24,8 @@ fun UserProfile.toJson(): JSONObject = JSONObject()
     .put("email", email)
     .put("phone", phone)
     .put("address", address)
+    .put("dateOfBirth", dateOfBirth)
+    .put("profileSetupComplete", profileSetupComplete)
     .put("role", role.name)
     .put("branchId", branchId ?: JSONObject.NULL)
     .put("savedAddresses", JSONArray().apply { savedAddresses.forEach { put(it.toJson()) } })
@@ -37,6 +39,8 @@ fun JSONObject.toUser(): UserProfile = UserProfile(
     role = runCatching { UserRole.valueOf(getString("role")) }.getOrDefault(UserRole.CUSTOMER),
     savedAddresses = optJSONArray("savedAddresses").toDeliveryAddresses(),
     branchId = optString("branchId").ifBlank { null },
+    dateOfBirth = optString("dateOfBirth"),
+    profileSetupComplete = optBoolean("profileSetupComplete", true),
 )
 
 fun UserProfile.toMap(): Map<String, Any> = buildMap {
@@ -44,6 +48,8 @@ fun UserProfile.toMap(): Map<String, Any> = buildMap {
     put("email", email)
     put("phone", phone)
     put("address", address)
+    put("dateOfBirth", dateOfBirth)
+    put("profileSetupComplete", profileSetupComplete)
     put("role", role.name)
     put("savedAddresses", savedAddresses.map { it.toMap() })
     branchId?.let { put("branchId", it) }
@@ -408,6 +414,8 @@ fun DocumentSnapshot.toUserOrNull(): UserProfile? {
         role = role,
         savedAddresses = (get("savedAddresses") as? List<*>)?.mapNotNull { it.toDeliveryAddressOrNull() }.orEmpty(),
         branchId = getString("branchId"),
+        dateOfBirth = getString("dateOfBirth").orEmpty(),
+        profileSetupComplete = getBoolean("profileSetupComplete") ?: true,
     )
 }
 

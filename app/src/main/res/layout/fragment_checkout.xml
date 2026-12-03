@@ -84,6 +84,8 @@
                             android:ellipsize="end"
                             android:lineSpacingExtra="2dp"
                             android:maxLines="2"
+                            android:gravity="start"
+                            android:textAlignment="viewStart"
                             android:text="Choose a saved address"
                             android:textSize="14sp" />
                         <com.google.android.material.button.MaterialButton

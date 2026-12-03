@@ -709,6 +709,103 @@ class AuthRepository(
     fun current(): UserProfile? =
         (session.value as? Session.Ready)?.user
 
+    suspend fun registerCustomerWithEmail(
+        email: String,
+        password: String,
+    ): Result<Unit> {
+        val cleanEmail = email.trim().lowercase()
+        if (!Validators.isEmail(cleanEmail)) return Result.failure(IllegalArgumentException("Enter a valid email"))
+        if (!Validators.isPassword(password)) return Result.failure(IllegalArgumentException("Password must be at least 6 characters"))
+        val auth = firebaseAuth ?: return Result.failure(IllegalStateException("Email signup requires Firebase. Connect the app to Firebase and try again."))
+
+        return try {
+            val created = auth.createUserWithEmailAndPassword(cleanEmail, password).remote().user
+                ?: return Result.failure(IllegalStateException("Could not create the account"))
+            val profile = UserProfile(
+                id = created.uid,
+                name = "",
+                email = cleanEmail,
+                phone = "",
+                address = "",
+                role = UserRole.CUSTOMER,
+                profileSetupComplete = false,
+            )
+            firestore?.collection("users")?.document(created.uid)?.set(profile.toMap())?.remote()
+            created.sendEmailVerification().remote()
+            auth.signOut()
+            Result.success(Unit)
+        } catch (error: Exception) {
+            auth.signOut()
+            val message = when {
+                error is FirebaseAuthException && error.errorCode == "ERROR_EMAIL_ALREADY_IN_USE" ->
+                    "An account already uses this email. Sign in instead."
+                error is FirebaseAuthException && error.errorCode == "ERROR_OPERATION_NOT_ALLOWED" ->
+                    "Email and password signup is disabled in Firebase Authentication. Enable the Email/Password provider."
+                else -> describe(error, "Could not create your account")
+            }
+            Result.failure(IllegalStateException(message, error))
+        }
+    }
+
+    suspend fun completeCustomerProfile(
+        name: String,
+        phone: String,
+        dateOfBirth: String,
+        deliveryAddress: DeliveryAddress,
+    ): Result<UserProfile> {
+        val current = current()?.takeIf { it.role == UserRole.CUSTOMER }
+            ?: return Result.failure(IllegalStateException("Sign in to finish setting up your account"))
+        val cleanName = name.trim()
+        val cleanPhone = Validators.normalizePhone(phone)
+        if (!Validators.isName(cleanName)) return Result.failure(IllegalArgumentException("Enter your full name"))
+        if (!Validators.isPhone(cleanPhone)) return Result.failure(IllegalArgumentException("Enter a valid 10-digit phone number"))
+        if (!Regex("\\d{2}/\\d{2}/\\d{4}").matches(dateOfBirth)) {
+            return Result.failure(IllegalArgumentException("Choose your date of birth"))
+        }
+        val address = deliveryAddress.copy(
+            recipientName = cleanName,
+            phone = cleanPhone,
+            label = deliveryAddress.label.ifBlank { "Home" },
+            isDefault = true,
+        )
+        if (address.city.isBlank() || address.state.isBlank() || address.area.isBlank() ||
+            !Validators.isAddress(address.formattedAddress)
+        ) return Result.failure(IllegalArgumentException("Enter your city, area, and complete delivery address"))
+        if (address.latitude == null || address.longitude == null) {
+            return Result.failure(IllegalArgumentException("Select your delivery location on the map"))
+        }
+
+        val updated = current.copy(
+            name = cleanName,
+            phone = cleanPhone,
+            address = address.formattedAddress,
+            savedAddresses = listOf(address),
+            dateOfBirth = dateOfBirth,
+            profileSetupComplete = true,
+        )
+        return try {
+            if (FirebaseGate.ready) {
+                firestore?.collection("users")?.document(current.id)?.update(
+                    mapOf(
+                        "name" to updated.name,
+                        "phone" to updated.phone,
+                        "address" to updated.address,
+                        "savedAddresses" to updated.savedAddresses.map { it.toMap() },
+                        "dateOfBirth" to updated.dateOfBirth,
+                        "profileSetupComplete" to updated.profileSetupComplete,
+                    ),
+                )?.remote()
+            } else {
+                store.saveUsers(store.users().filterNot { it.id == current.id } + updated)
+                refreshLocalUsers()
+            }
+            publish(updated)
+            Result.success(updated)
+        } catch (error: Exception) {
+            Result.failure(IllegalStateException(describe(error, "Could not save your profile"), error))
+        }
+    }
+
     suspend fun login(
         identifier: String,
         password: String
@@ -729,17 +826,7 @@ class AuthRepository(
             loginLocal(id, password)
         }
 
-        return result.mapCatching { profile ->
-            if (profile.role == UserRole.CUSTOMER) {
-                logout()
-
-                throw IllegalArgumentException(
-                    "Customers must sign in with their mobile number and OTP"
-                )
-            }
-
-            profile
-        }
+        return result
     }
 
     fun requestOtp(
@@ -878,6 +965,7 @@ class AuthRepository(
         name: String,
         email: String,
         deliveryAddress: DeliveryAddress,
+        dateOfBirth: String,
     ): Result<UserProfile> {
         val cleanName = name.trim()
         val cleanEmail = email.trim().lowercase()
@@ -886,6 +974,9 @@ class AuthRepository(
             return Result.failure(
                 IllegalArgumentException("Enter your name")
             )
+        }
+        if (!Regex("\\d{2}/\\d{2}/\\d{4}").matches(dateOfBirth)) {
+            return Result.failure(IllegalArgumentException("Choose your date of birth"))
         }
 
         val homeAddress = deliveryAddress.copy(
@@ -941,6 +1032,8 @@ class AuthRepository(
                 homeAddress.formattedAddress,
                 UserRole.CUSTOMER,
                 listOf(homeAddress),
+                dateOfBirth = dateOfBirth,
+                profileSetupComplete = true,
             )
 
             store.saveUsers(users + user)
@@ -964,6 +1057,8 @@ class AuthRepository(
             homeAddress.formattedAddress,
             UserRole.CUSTOMER,
             listOf(homeAddress),
+            dateOfBirth = dateOfBirth,
+            profileSetupComplete = true,
         )
 
         return try {
@@ -1035,7 +1130,13 @@ class AuthRepository(
                 firestore
                     ?.collection("users")
                     ?.document(current.id)
-                    ?.set(updated.toMap())
+                    ?.update(
+                        mapOf(
+                            "name" to updated.name,
+                            "phone" to updated.phone,
+                            "address" to updated.address,
+                        ),
+                    )
                     ?.remote()
             } catch (error: Exception) {
                 return Result.failure(
@@ -1480,6 +1581,17 @@ class AuthRepository(
                         describe(error, "Could not load your profile")
                     )
                 )
+            }
+
+            if (profile.role == UserRole.CUSTOMER && result.user?.isEmailVerified != true) {
+                val sent = runCatching { result.user?.sendEmailVerification()?.remote() }.isSuccess
+                firebaseAuth?.signOut()
+                val message = if (sent) {
+                    "Verify your email first. We sent a verification link; check your inbox and spam folder, then sign in again."
+                } else {
+                    "Verify your email before signing in. Open the verification email we sent when you created your account."
+                }
+                return Result.failure(IllegalArgumentException(message))
             }
 
             publish(profile)

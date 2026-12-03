@@ -258,10 +258,10 @@ async function validateOrder(order, db) {
 exports.createOrder = onCall({
   region: CASHFREE_REGION,
   // Cloud Run must allow the Firebase client SDK to reach the callable
-  // protocol handler; Firebase Auth, App Check, and customer role checks
-  // below still gate every actual order creation.
+  // protocol handler. Firebase Auth and customer role checks gate every order;
+  // App Check is required below for online payment orders, but not COD.
   invoker: "public",
-  enforceAppCheck: true,
+  enforceAppCheck: false,
 }, withTelemetry("createOrder", async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Please sign in again.");
@@ -273,6 +273,9 @@ exports.createOrder = onCall({
   const paymentMethod = source.paymentMethod;
   if (paymentMethod !== "Cashfree" && paymentMethod !== "Pay on delivery") {
     throw new HttpsError("invalid-argument", "Choose a supported payment method.");
+  }
+  if (paymentMethod === "Cashfree" && !request.app) {
+    throw new HttpsError("failed-precondition", "App verification is required for online payments.");
   }
   if (typeof source.customerName !== "string" || typeof source.phone !== "string" || typeof source.address !== "string") {
     throw new HttpsError("invalid-argument", "Check the customer name, phone number, and delivery address.");

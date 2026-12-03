@@ -51,7 +51,7 @@ service cloud.firestore {
           && request.auth.uid == userId
           && request.resource.data.role == resource.data.role
           && request.resource.data.get('branchId', '') == resource.data.get('branchId', '')
-          && changedOnly(['name', 'phone', 'address', 'savedAddresses']))
+          && changedOnly(['name', 'phone', 'address', 'savedAddresses', 'dateOfBirth', 'profileSetupComplete']))
         || (signedIn()
           && request.auth.uid == userId
           && resource.data.role in ['STAFF', 'ADMIN']

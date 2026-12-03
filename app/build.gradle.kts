@@ -14,7 +14,7 @@ val releaseSigning = Properties().apply {
     releaseSigningFile.takeIf { it.isFile }?.inputStream()?.use { load(it) }
 }
 val releaseStorePath = releaseSigning.getProperty("storeFile", "").trim()
-val fursatApplicationId = "com.example.fursatrestaurants"
+val fursatApplicationId = "com.fursatrestaurants.app"
 val releaseSigningConfigured = releaseStorePath.isNotBlank()
     && releaseSigning.getProperty("storePassword", "").isNotBlank()
     && releaseSigning.getProperty("keyAlias", "").isNotBlank()
@@ -58,7 +58,7 @@ android {
         minSdk = 24
         targetSdk = 37
         versionCode = 2
-        versionName = "1.2.3"
+        versionName = "1.2.4"
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

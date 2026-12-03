@@ -61,6 +61,7 @@ class RepositoryRulesTest {
                     state = "Madhya Pradesh",
                     isDefault = true,
                 ),
+                "01/01/1990",
             ).getOrThrow()
         }
     }

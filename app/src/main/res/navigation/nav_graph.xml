@@ -21,6 +21,10 @@
         android:name="com.example.fursatrestaurants.ui.auth.SignupFragment"
         android:label="@string/create_account" />
     <fragment
+        android:id="@+id/customerProfileSetupFragment"
+        android:name="com.example.fursatrestaurants.ui.auth.CustomerProfileSetupFragment"
+        android:label="Almost done" />
+    <fragment
         android:id="@+id/homeFragment"
         android:name="com.example.fursatrestaurants.ui.home.HomeFragment"
         android:label="@string/nav_home" />

@@ -13,24 +13,30 @@
         android:padding="24dp">
 
         <ImageView
-            android:layout_width="120dp"
-            android:layout_height="120dp"
+            android:id="@+id/brandLogo"
+            android:layout_width="152dp"
+            android:layout_height="152dp"
+            android:layout_gravity="center_horizontal"
             android:contentDescription="@string/cd_logo"
             android:scaleType="fitCenter"
-            android:src="@drawable/fursat_logo" />
+            android:src="@drawable/fursat_brand_logo" />
 
         <TextView
+            android:id="@+id/welcomeTitle"
             style="@style/TextAppearance.Fursat.ScreenTitle"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
             android:text="@string/welcome_back" />
 
         <TextView
+            android:id="@+id/loginSubtitle"
             style="@style/TextAppearance.Fursat.Muted"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:gravity="center"
             android:text="@string/login_subtitle" />
 
         <com.google.android.material.button.MaterialButton
@@ -46,7 +52,7 @@
             android:id="@+id/identifierLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="22dp"
             android:hint="@string/email">
 
             <com.google.android.material.textfield.TextInputEditText
