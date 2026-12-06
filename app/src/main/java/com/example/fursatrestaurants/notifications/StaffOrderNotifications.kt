@@ -6,19 +6,22 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.media.AudioAttributes
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.fursatrestaurants.MainActivity
 import com.example.fursatrestaurants.R
+import com.example.fursatrestaurants.R
 import com.example.fursatrestaurants.data.model.UserRole
 
-/** Shows new-order alerts using Android's notification sound, without a media playback foreground service. */
+/** Posts a silent persistent notification; IncomingOrderAlertService loops its alarm tone. */
 object StaffOrderNotifications {
-    private const val CHANNEL_ID = "incoming_order_alarm_v2"
+    private const val CHANNEL_ID = "incoming_order_alarm_v3"
 
     fun show(context: Context, orderId: String, recipientRole: String, error: String? = null) {
         if (orderId.isBlank()) return
+        val staffAlert = recipientRole == UserRole.STAFF.name
         createNotificationChannel(context)
         val notificationId = notificationId(orderId)
         val openApp = PendingIntent.getActivity(
@@ -30,14 +33,15 @@ object StaffOrderNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val content = error ?: context.getString(R.string.new_order_alert_order, orderId)
+        if (staffAlert) IncomingOrderAlertService.startAlert(context, orderId)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mark_f)
             .setContentTitle(context.getString(R.string.new_order_alert_title))
             .setContentText(content)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setOnlyAlertOnce(true)
+            .setAutoCancel(false)
+            .setOnlyAlertOnce(false)
             .setContentIntent(openApp)
 
         if (recipientRole == UserRole.STAFF.name || recipientRole == UserRole.ADMIN.name) {
@@ -59,6 +63,7 @@ object StaffOrderNotifications {
     fun clear(context: Context, orderId: String) {
         if (orderId.isBlank()) return
         NotificationManagerCompat.from(context).cancel(notificationId(orderId))
+        IncomingOrderAlertService.stopAlert(context, orderId)
     }
 
     private fun responseIntent(context: Context, orderId: String, action: String, recipientRole: String): PendingIntent {
@@ -91,17 +96,13 @@ object StaffOrderNotifications {
 
     private fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val sound = Uri.parse("android.resource://${context.packageName}/${R.raw.incoming_order}")
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.new_order_alert_channel),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = context.getString(R.string.new_order_alert_channel_description)
-            setSound(sound, android.media.AudioAttributes.Builder()
-                .setUsage(android.media.AudioAttributes.USAGE_ALARM)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build())
+            setSound(null, null)
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 450, 180, 450, 250, 750)
         }

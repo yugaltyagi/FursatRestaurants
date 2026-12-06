@@ -530,17 +530,13 @@ async function notifyStaffOfOrder(order, orderId) {
   if (!isPayOnDelivery && order.paymentStatus !== "PAID") return;
 
   const users = getFirestore().collection("users");
-  const [branchUsers, administrators] = await Promise.all([
-    users.where("branchId", "==", order.branchId).get(),
-    users.where("role", "==", "ADMIN").get(),
-  ]);
+  const branchUsers = await users.where("branchId", "==", order.branchId).get();
 
   const messages = [];
   const recipients = new Map();
   for (const user of branchUsers.docs) {
     if (user.get("role") === "STAFF") recipients.set(user.id, user);
   }
-  for (const admin of administrators.docs) recipients.set(admin.id, admin);
 
   for (const user of recipients.values()) {
     const tokens = user.get("orderAlertFcmTokens") || user.get("staffFcmTokens");

@@ -48,7 +48,7 @@ class StaffFirebaseMessagingService : FirebaseMessagingService() {
         if (FirebaseAuth.getInstance().currentUser?.uid != targetUid) return
 
         when (message.data["type"]) {
-            TYPE_NEW_ORDER -> showStaffOrderAlert(message)
+            TYPE_NEW_ORDER -> if (message.data["recipientRole"] == UserRole.STAFF.name) showStaffOrderAlert(message)
             TYPE_ORDER_STATUS -> showCustomerOrderUpdate(message)
         }
     }

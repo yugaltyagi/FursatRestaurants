@@ -161,6 +161,8 @@ import android.util.AttributeSet
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ImageView
+import android.graphics.PorterDuff
 import com.example.fursatrestaurants.R
 import com.example.fursatrestaurants.data.model.Order
 import com.example.fursatrestaurants.data.model.OrderStatus
@@ -312,7 +314,9 @@ class OrderStepsView @JvmOverloads constructor(
         val done = index < current
         val active = index == current
 
+        val delivered = step == OrderStatus.DELIVERED && active
         val color = when {
+            delivered -> context.getColor(R.color.success)
             done -> context.getColor(R.color.success)
             active -> context.getColor(R.color.orange)
             else -> context.getColor(R.color.step_upcoming)
@@ -338,13 +342,12 @@ class OrderStepsView @JvmOverloads constructor(
             layoutParams = LayoutParams(dp(28), LayoutParams.WRAP_CONTENT)
         }
 
-        val dot = TextView(context).apply {
-            layoutParams = LayoutParams(dp(28), dp(28))
-            gravity = Gravity.CENTER
-            text = if (done) "✓" else "${index + 1}"
-            setTextColor(context.getColor(R.color.white))
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
+        val dot = ImageView(context).apply {
+            layoutParams = LayoutParams(dp(32), dp(32))
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageResource(stepIcon(step))
+            setColorFilter(context.getColor(R.color.white), PorterDuff.Mode.SRC_IN)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(color)
@@ -402,6 +405,15 @@ class OrderStepsView @JvmOverloads constructor(
         row.addView(rail)
         row.addView(labelContainer)
         return row
+    }
+
+    private fun stepIcon(step: OrderStatus): Int = when (step) {
+        OrderStatus.RECEIVED -> R.drawable.ic_step_received
+        OrderStatus.PREPARING -> R.drawable.ic_step_preparing
+        OrderStatus.READY -> R.drawable.ic_step_ready
+        OrderStatus.OUT_FOR_DELIVERY -> R.drawable.ic_step_delivery
+        OrderStatus.DELIVERED -> R.drawable.ic_step_delivered
+        else -> R.drawable.ic_step_received
     }
 
     private fun dp(value: Int): Int =

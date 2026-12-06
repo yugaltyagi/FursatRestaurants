@@ -41,9 +41,21 @@ class CustomerProfileSetupFragment : Fragment(R.layout.fragment_customer_profile
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentCustomerProfileSetupBinding.bind(view)
+        val signedIn = viewModel.currentProfile()
+        val phoneSignup = signedIn?.phone?.isNotBlank() == true
+        if (phoneSignup) {
+            binding.phoneLayout.visibility = View.GONE
+            binding.emailLayout.visibility = View.VISIBLE
+            binding.emailInput.setText(signedIn?.email.orEmpty())
+        } else {
+            binding.phoneLayout.visibility = View.VISIBLE
+            binding.emailLayout.visibility = View.GONE
+            binding.phoneInput.setText(signedIn?.phone.orEmpty())
+        }
         viewModel.draft()?.let { draft ->
             binding.nameInput.setText(draft.name)
             binding.phoneInput.setText(draft.phone)
+            binding.emailInput.setText(draft.email)
             binding.dateOfBirthInput.setText(draft.dateOfBirth)
             binding.cityInput.setText(draft.city)
             binding.stateInput.setText(draft.state)
@@ -89,6 +101,7 @@ class CustomerProfileSetupFragment : Fragment(R.layout.fragment_customer_profile
         binding.continueButton.setOnClickListener {
             val name = binding.nameInput.text?.toString().orEmpty()
             val phone = binding.phoneInput.text?.toString().orEmpty()
+            val email = binding.emailInput.text?.toString().orEmpty()
             val dob = binding.dateOfBirthInput.text?.toString().orEmpty()
             val city = binding.cityInput.text?.toString().orEmpty()
             val state = binding.stateInput.text?.toString().orEmpty()
@@ -97,20 +110,21 @@ class CustomerProfileSetupFragment : Fragment(R.layout.fragment_customer_profile
             val street = binding.streetInput.text?.toString().orEmpty()
             val apartment = binding.buildingInput.text?.toString().orEmpty()
             binding.nameLayout.error = if (name.trim().length >= 2) null else getString(R.string.error_name)
-            binding.phoneLayout.error = if (phone.filter { it.isDigit() }.length == 10) null else getString(R.string.error_phone)
+            binding.phoneLayout.error = if (phoneSignup || phone.filter { it.isDigit() }.length == 10) null else getString(R.string.error_phone)
+            binding.emailLayout.error = if (!phoneSignup || android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) null else "Enter a valid email address"
             binding.dateOfBirthLayout.error = if (Regex("\\d{2}/\\d{2}/\\d{4}").matches(dob)) null else "Choose your date of birth"
-            binding.cityLayout.error = if (city.isNotBlank()) null else getString(R.string.required_field)
-            binding.stateLayout.error = if (state.isNotBlank()) null else getString(R.string.required_field)
-            binding.areaLayout.error = if (area.isNotBlank()) null else getString(R.string.required_field)
-            binding.streetLayout.error = if (street.trim().length >= 4) null else getString(R.string.error_address)
+            binding.cityLayout.error = null
+            binding.stateLayout.error = null
+            binding.areaLayout.error = null
+            binding.streetLayout.error = null
             if (selectedLatitude == null || selectedLongitude == null) {
                 snack("Select your delivery location on the map")
                 return@setOnClickListener
             }
-            if (binding.nameLayout.error != null || binding.phoneLayout.error != null || binding.dateOfBirthLayout.error != null ||
+            if (binding.nameLayout.error != null || binding.phoneLayout.error != null || binding.emailLayout.error != null || binding.dateOfBirthLayout.error != null ||
                 binding.cityLayout.error != null || binding.stateLayout.error != null || binding.areaLayout.error != null || binding.streetLayout.error != null
             ) return@setOnClickListener
-            viewModel.save(name, phone, dob, DeliveryAddress(
+            viewModel.save(name, phone, email, dob, DeliveryAddress(
                 id = UUID.randomUUID().toString(),
                 label = getString(R.string.address_home),
                 recipientName = name.trim(),
@@ -144,6 +158,7 @@ class CustomerProfileSetupFragment : Fragment(R.layout.fragment_customer_profile
     private fun readDraft(binding: FragmentCustomerProfileSetupBinding) = ProfileSetupDraft(
         name = binding.nameInput.text?.toString().orEmpty(),
         phone = binding.phoneInput.text?.toString().orEmpty(),
+        email = binding.emailInput.text?.toString().orEmpty(),
         dateOfBirth = binding.dateOfBirthInput.text?.toString().orEmpty(),
         city = binding.cityInput.text?.toString().orEmpty(),
         state = binding.stateInput.text?.toString().orEmpty(),
@@ -202,6 +217,7 @@ sealed interface ProfileSetupEvent {
 data class ProfileSetupDraft(
     val name: String = "",
     val phone: String = "",
+    val email: String = "",
     val dateOfBirth: String = "",
     val city: String = "",
     val state: String = "",
@@ -224,6 +240,7 @@ class CustomerProfileSetupViewModel(app: Application, private val savedState: Sa
         savedState["setupDraft"] = true
         savedState["draftName"] = draft.name
         savedState["draftPhone"] = draft.phone
+        savedState["draftEmail"] = draft.email
         savedState["draftDob"] = draft.dateOfBirth
         savedState["draftCity"] = draft.city
         savedState["draftState"] = draft.state
@@ -240,6 +257,7 @@ class CustomerProfileSetupViewModel(app: Application, private val savedState: Sa
         return ProfileSetupDraft(
             name = savedState["draftName"] ?: "",
             phone = savedState["draftPhone"] ?: "",
+            email = savedState["draftEmail"] ?: "",
             dateOfBirth = savedState["draftDob"] ?: "",
             city = savedState["draftCity"] ?: "",
             state = savedState["draftState"] ?: "",
@@ -252,11 +270,13 @@ class CustomerProfileSetupViewModel(app: Application, private val savedState: Sa
         )
     }
 
-    fun save(name: String, phone: String, dob: String, address: DeliveryAddress) {
+    fun currentProfile() = auth.current()
+
+    fun save(name: String, phone: String, email: String, dob: String, address: DeliveryAddress) {
         if (_loading.value) return
         viewModelScope.launch {
             _loading.value = true
-            val result = auth.completeCustomerProfile(name, phone, dob, address)
+            val result = auth.completeCustomerProfile(name, phone, email, dob, address)
             _loading.value = false
             result.onSuccess { _events.emit(ProfileSetupEvent.Saved) }
                 .onFailure { _events.emit(ProfileSetupEvent.Failed(it.message ?: "Could not save your profile")) }

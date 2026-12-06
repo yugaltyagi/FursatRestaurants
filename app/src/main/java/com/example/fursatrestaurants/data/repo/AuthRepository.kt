@@ -750,6 +750,7 @@ class AuthRepository(
     suspend fun completeCustomerProfile(
         name: String,
         phone: String,
+        email: String,
         dateOfBirth: String,
         deliveryAddress: DeliveryAddress,
     ): Result<UserProfile> {
@@ -757,8 +758,11 @@ class AuthRepository(
             ?: return Result.failure(IllegalStateException("Sign in to finish setting up your account"))
         val cleanName = name.trim()
         val cleanPhone = Validators.normalizePhone(phone)
+        val cleanEmail = email.trim().lowercase()
         if (!Validators.isName(cleanName)) return Result.failure(IllegalArgumentException("Enter your full name"))
-        if (!Validators.isPhone(cleanPhone)) return Result.failure(IllegalArgumentException("Enter a valid 10-digit phone number"))
+        if (current.phone.isNotBlank()) {
+            if (cleanEmail.isNotBlank() && !Validators.isEmail(cleanEmail)) return Result.failure(IllegalArgumentException("Enter a valid email address"))
+        } else if (!Validators.isPhone(cleanPhone)) return Result.failure(IllegalArgumentException("Enter a valid 10-digit phone number"))
         if (!Regex("\\d{2}/\\d{2}/\\d{4}").matches(dateOfBirth)) {
             return Result.failure(IllegalArgumentException("Choose your date of birth"))
         }
@@ -777,7 +781,8 @@ class AuthRepository(
 
         val updated = current.copy(
             name = cleanName,
-            phone = cleanPhone,
+            phone = if (current.phone.isNotBlank()) current.phone else cleanPhone,
+            email = if (current.phone.isNotBlank()) cleanEmail else current.email,
             address = address.formattedAddress,
             savedAddresses = listOf(address),
             dateOfBirth = dateOfBirth,
@@ -789,6 +794,7 @@ class AuthRepository(
                     mapOf(
                         "name" to updated.name,
                         "phone" to updated.phone,
+                        "email" to updated.email,
                         "address" to updated.address,
                         "savedAddresses" to updated.savedAddresses.map { it.toMap() },
                         "dateOfBirth" to updated.dateOfBirth,
