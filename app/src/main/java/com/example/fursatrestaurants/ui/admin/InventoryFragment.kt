@@ -220,10 +220,15 @@ private class StockHolder(private val card: MaterialCardView) : RecyclerView.Vie
         box.removeAllViews()
         box.addView(TextView(card.context).apply { text = row.food.name; textSize = 17f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
         val inStock = row.stock.availablePortions > 0
+        val lowStock = inStock && row.stock.availablePortions <= row.stock.lowStockThreshold
         box.addView(TextView(card.context).apply {
-            text = if (inStock) "IN STOCK · ${row.stock.availablePortions} available" else "OUT OF STOCK"
+            text = when {
+                !inStock -> "OUT OF STOCK"
+                lowStock -> "LOW STOCK · ${row.stock.availablePortions} left (alert at ${row.stock.lowStockThreshold})"
+                else -> "IN STOCK · ${row.stock.availablePortions} available"
+            }
             textSize = 14f; setPadding(0, 6, 0, 8)
-            setTextColor(context.getColor(if (inStock) R.color.success else R.color.orange_dark))
+            setTextColor(context.getColor(if (inStock && !lowStock) R.color.success else R.color.orange_dark))
         })
         val actions = LinearLayout(card.context).apply { orientation = LinearLayout.HORIZONTAL }
         fun action(label: String, click: () -> Unit) = MaterialButton(card.context).apply {

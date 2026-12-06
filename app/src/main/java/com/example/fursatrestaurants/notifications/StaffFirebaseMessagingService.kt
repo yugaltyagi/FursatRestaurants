@@ -1,14 +1,13 @@
 package com.example.fursatrestaurants.notifications
 
-import android.content.Intent
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.example.fursatrestaurants.MainActivity
 import com.example.fursatrestaurants.R
 import com.example.fursatrestaurants.data.model.OrderStatus
@@ -56,11 +55,11 @@ class StaffFirebaseMessagingService : FirebaseMessagingService() {
 
     private fun showStaffOrderAlert(message: RemoteMessage) {
         val orderId = message.data["orderId"].orEmpty()
-        val serviceIntent = Intent(this, IncomingOrderAlertService::class.java)
-            .setAction(IncomingOrderAlertService.ACTION_START)
-            .putExtra(IncomingOrderAlertService.EXTRA_ORDER_ID, orderId)
-            .putExtra(IncomingOrderAlertService.EXTRA_RECIPIENT_ROLE, message.data["recipientRole"].orEmpty())
-        ContextCompat.startForegroundService(this, serviceIntent)
+        StaffOrderNotifications.show(
+            context = this,
+            orderId = orderId,
+            recipientRole = message.data["recipientRole"].orEmpty(),
+        )
     }
 
     private fun showCustomerOrderUpdate(message: RemoteMessage) {

@@ -1,6 +1,0 @@
-# Copy to release-signing.properties and replace every example value.
-# Keep the real properties file and upload keystore out of version control.
-storeFile=C:/Users/your-user/secure/fursat-upload-key.jks
-storePassword=replace-with-keystore-password
-keyAlias=fursat-upload
-keyPassword=replace-with-key-password
