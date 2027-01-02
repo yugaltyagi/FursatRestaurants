@@ -14,8 +14,8 @@
 
         <ImageView
             android:id="@+id/brandLogo"
-            android:layout_width="152dp"
-            android:layout_height="152dp"
+            android:layout_width="220dp"
+            android:layout_height="190dp"
             android:layout_gravity="center_horizontal"
             android:contentDescription="@string/cd_logo"
             android:scaleType="fitCenter"
@@ -26,16 +26,19 @@
             style="@style/TextAppearance.Fursat.ScreenTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="0dp"
             android:gravity="center"
-            android:text="@string/welcome_back" />
+            android:text="Welcome back"
+            android:textColor="@color/orange_dark"
+            android:textSize="34sp"
+            android:fontFamily="serif" />
 
         <TextView
             android:id="@+id/loginSubtitle"
             style="@style/TextAppearance.Fursat.Muted"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
             android:gravity="center"
             android:text="@string/login_subtitle" />
 
@@ -52,7 +55,12 @@
             android:id="@+id/identifierLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
+            android:layout_marginTop="24dp"
+            app:boxCornerRadiusTopStart="28dp"
+            app:boxCornerRadiusTopEnd="28dp"
+            app:boxCornerRadiusBottomStart="28dp"
+            app:boxCornerRadiusBottomEnd="28dp"
+            app:boxStrokeColor="@color/brand_gold"
             android:hint="@string/email">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -68,6 +76,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            app:boxCornerRadiusTopStart="28dp"
+            app:boxCornerRadiusTopEnd="28dp"
+            app:boxCornerRadiusBottomStart="28dp"
+            app:boxCornerRadiusBottomEnd="28dp"
+            app:boxStrokeColor="@color/brand_gold"
             android:hint="@string/password"
             app:endIconMode="password_toggle">
 
@@ -85,6 +98,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
+            app:cornerRadius="28dp"
+            android:elevation="4dp"
             android:text="@string/login" />
 
         <com.google.android.material.button.MaterialButton
@@ -93,6 +108,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            app:cornerRadius="28dp"
             android:text="@string/customer_phone_otp" />
 
         <com.google.android.material.button.MaterialButton

@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/cream"
+            android:background="@color/cream"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
@@ -27,23 +27,34 @@
             android:orientation="vertical"
             android:padding="24dp">
 
+            <ImageView
+                android:layout_width="210dp"
+                android:layout_height="170dp"
+                android:layout_gravity="center_horizontal"
+                android:contentDescription="@string/cd_logo"
+                android:scaleType="fitCenter"
+                android:src="@drawable/fursat_brand_logo" />
+
             <TextView
                 style="@style/TextAppearance.Fursat.ScreenTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/signup_title" />
+                android:text="@string/signup_title"
+                android:textColor="@color/orange_dark"
+                android:textSize="34sp"
+                android:fontFamily="serif" />
 
             <TextView
                 style="@style/TextAppearance.Fursat.Muted"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="10dp"
                 android:text="@string/email_signup_subtitle" />
 
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="24dp"
                 android:hint="@string/email">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/emailInput"

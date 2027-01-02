@@ -12,7 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.fursatrestaurants.MainActivity
 import com.example.fursatrestaurants.R
-import com.example.fursatrestaurants.R
+
 import com.example.fursatrestaurants.data.model.UserRole
 
 /** Posts a silent persistent notification; IncomingOrderAlertService loops its alarm tone. */

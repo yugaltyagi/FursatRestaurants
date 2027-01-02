@@ -57,8 +57,8 @@ android {
         applicationId = fursatApplicationId
         minSdk = 24
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.3.2"
+        versionCode = 1
+        versionName = "1.0.0"
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
